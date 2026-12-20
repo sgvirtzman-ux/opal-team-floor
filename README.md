@@ -90,7 +90,8 @@ python3 tests/test_floor.py
 
 Standard library only. With `node` on PATH it also runs the page's logic (data, world state, crew,
 motion, demo, alarm, sound, settings) with no browser; without `node`, those checks are skipped and
-the suite says so.
+the suite says so. CI (`.github/workflows/tests.yml`) runs it with `node` on every push to `main`
+and every pull request, and fails if the logic checks were skipped.
 
 ## License
 
