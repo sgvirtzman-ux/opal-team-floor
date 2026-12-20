@@ -1,0 +1,123 @@
+{
+  "opal_commit": "c32c7f898e3c45829878efd5b5958fc970e7fdad",
+  "transitions": {
+    "approve": [
+      "merging",
+      "needs-human"
+    ],
+    "build": [
+      "gate",
+      "needs-human"
+    ],
+    "gate": [
+      "build",
+      "needs-human",
+      "review"
+    ],
+    "handoff": [
+      "build",
+      "delivered",
+      "rejected"
+    ],
+    "intake": [
+      "needs-info",
+      "rejected",
+      "spec"
+    ],
+    "merging": [
+      "handoff",
+      "needs-human"
+    ],
+    "needs-decision": [
+      "build",
+      "rejected",
+      "spec"
+    ],
+    "needs-human": [
+      "build",
+      "rejected"
+    ],
+    "needs-info": [
+      "intake",
+      "rejected"
+    ],
+    "review": [
+      "approve",
+      "build",
+      "needs-human"
+    ],
+    "spec": [
+      "build",
+      "needs-decision"
+    ]
+  },
+  "terminal": [
+    "delivered",
+    "merged",
+    "rejected"
+  ],
+  "board": {
+    "columns": {
+      "approve": "Approve",
+      "build": "Build",
+      "delivered": "Done",
+      "gate": "Build",
+      "handoff": "Needs human",
+      "intake": "Intake",
+      "merged": "Done",
+      "merging": "Approve",
+      "needs-decision": "Needs human",
+      "needs-human": "Needs human",
+      "needs-info": "Intake",
+      "rejected": "Done",
+      "review": "Review",
+      "spec": "Spec"
+    },
+    "short": {
+      "code": "code",
+      "db": "db",
+      "security": "sec",
+      "silent-failures": "shh",
+      "ui": "ui",
+      "ux": "ux"
+    },
+    "repo_colors": [
+      "#6c9eff",
+      "#ff79c6",
+      "#f1fa8c",
+      "#2dd4bf",
+      "#a3e635",
+      "#a78bfa",
+      "#7dd3fc",
+      "#fda4af"
+    ],
+    "tokens": [
+      "#000000",
+      "#00e5ff",
+      "#0b0f1b",
+      "#0f1424",
+      "#151b2e",
+      "#1e2539",
+      "#3b82f6",
+      "#4ade80",
+      "#5a6178",
+      "#885cfc",
+      "#8b91a7",
+      "#ec4899",
+      "#eceef4",
+      "#fbbf24"
+    ],
+    "functions": {
+      "shortTokens": "function shortTokens(n) { if (n < 1000) return String(n) for (const [unit, suffix] of [[1e3, 'k'], [1e6, 'M'], [1e9, 'B']]) { const tenths = Math.floor((n + unit / 20) / (unit / 10)) if (tenths < 10000 || suffix === 'B') return `${Math.floor(tenths / 10)}.${tenths % 10}${suffix}` } }",
+      "spend": "function spend(cost, tokens) { const money = `$${Number(cost).toFixed(2)}` return Number.isFinite(tokens) ? `${shortTokens(tokens)} tokens / ${money}` : money }"
+    }
+  },
+  "routed_reviewers": [
+    "code",
+    "db",
+    "security",
+    "silent-failures",
+    "ui",
+    "ux"
+  ]
+}
