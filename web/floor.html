@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Not "Opal": factory/bin/dashboard looks for that exact title to tell whether the board is already running. -->
+<title>Opal Works</title>
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<style>
+  /* In the page, as on the board: python's http.server takes MIME types from the OS, and a
+     stylesheet served as anything but text/css is refused outright. */
+  /* Inter, bundled so the page looks the same offline (SIL OFL, assets/inter-LICENSE.txt). */
+  @font-face {
+    font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+    src: url("assets/inter-latin-wght-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+      U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+  :root {
+    /* The board's tokens (dashboard.html), with the board's meanings. No new hues. */
+    --opal-cyan: #00e5ff;
+    --opal-blue: #3b82f6;
+    --opal-purple: #885cfc;
+    --opal-magenta: #ec4899;
+    --charcoal: #0b0f1b;
+
+    --bg: #000000;
+    --panel: var(--charcoal);
+    --card: #0f1424;
+    --card-hover: #151b2e;
+    --line: #1e2539;
+    --text: #eceef4;
+    --muted: #8b91a7;
+    --faint: #5a6178; /* hairlines and marks only: too dim for words on these plates */
+    --active: var(--opal-cyan);
+    --pass: #4ade80;
+    --changes: #fbbf24;
+    --human: var(--opal-magenta);
+    --merged: var(--opal-purple);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --hairline: linear-gradient(90deg, var(--opal-cyan), var(--opal-blue), var(--opal-purple), var(--opal-magenta));
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text); overflow: hidden;
+    font: 14px/1.5 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  ::selection { background: color-mix(in srgb, var(--opal-purple) 45%, transparent); }
+  :focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+  .sr {
+    position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+
+  /* The island, and a button over each product on it. */
+  #floor { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .products { position: fixed; inset: 0; pointer-events: none; }
+  .product, .district {
+    position: absolute; top: 0; left: 0; padding: 0; border: 0; border-radius: 12px;
+    background: none; cursor: pointer; pointer-events: auto; touch-action: none;
+  }
+  /* A wall display has no camera to move by hand: a touch there does what it always did. */
+  .kiosk #floor, .kiosk .product, .kiosk .district { touch-action: auto; }
+  /* A district's name is painted on the canvas; the button over it lists the jobs there. */
+  .district { border-radius: 6px; }
+  .district:hover { box-shadow: inset 0 -1.5px 0 var(--muted); }
+
+  /* Top left: the title plate for the job in focus, and under it who is waiting for a person. */
+  .left {
+    position: fixed; top: 16px; left: 16px; display: grid; gap: 8px; justify-items: start;
+    max-width: min(460px, calc(100vw - 32px)); pointer-events: none;
+  }
+  .plate {
+    position: relative; width: max-content; max-width: 100%;
+    padding: 11px 16px 12px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+    background: color-mix(in srgb, var(--charcoal) 88%, transparent);
+  }
+  .plate::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; opacity: .8; background: var(--hairline); }
+  .plate-kicker { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .plate-title {
+    margin: 1px 0 2px; font-size: 22px; font-weight: 800; line-height: 1.2; letter-spacing: .012em;
+    text-shadow: 0 2px 0 #000; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  .plate-sub { font-size: 13px; color: var(--muted); }
+  .plate-row { display: flex; align-items: center; gap: 12px; margin-top: 9px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .plate-hint { margin-top: 5px; font-family: var(--mono); font-size: 11px; line-height: 1.55; color: var(--muted); overflow-wrap: anywhere; }
+  .plate-hint:empty { display: none; }
+  /* A job that needs a human turns the plate magenta, and says why in words. */
+  .plate.human { border-color: var(--human); background: color-mix(in srgb, var(--human) 9%, var(--charcoal)); }
+  .plate.human::before { background: var(--human); opacity: 1; }
+  .plate.human .plate-sub { color: color-mix(in srgb, var(--human) 62%, #fff); font-weight: 600; }
+
+  /* Waiting for a person: every job in the Alarm Bay and on the Hand-off Pad, with what to do about it. */
+  .alerts { display: grid; gap: 5px; justify-items: start; max-width: 100%; }
+  /* The heading is a button: it folds the tiles under it away, and brings them back. */
+  .alerts-head {
+    display: flex; align-items: center; gap: 7px; padding: 2px 9px 2px 8px; border-radius: 999px;
+    background: color-mix(in srgb, var(--charcoal) 88%, transparent); border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--muted);
+    cursor: pointer; pointer-events: auto;
+  }
+  .alerts-head:hover { background: var(--card-hover); }
+  .alerts-head .fold { width: 0; height: 0; margin-left: 2px; border: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; }
+  .alerts-head[aria-expanded="false"] .fold { border: 4px solid transparent; border-left: 5px solid currentColor; border-right: 0; }
+  .alerts-head.human { border-color: var(--human); color: color-mix(in srgb, var(--human) 62%, #fff); }
+  .alerts-head .lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--changes); }
+  .alerts-head.human .lamp { background: var(--human); animation: pulse 2s ease-in-out infinite; }
+  .alerts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; justify-items: start; max-width: 100%; }
+  .alert {
+    display: grid; gap: 1px; max-width: 100%; padding: 5px 11px 6px; text-align: left; cursor: pointer; pointer-events: auto;
+    border: 1px solid var(--line); border-left: 3px solid var(--changes); border-radius: 8px;
+    background: color-mix(in srgb, var(--charcoal) 88%, transparent); font-size: 12.5px; color: var(--text);
+  }
+  .alert:hover { background: var(--card-hover); }
+  .alert.human { border-left-color: var(--human); }
+  .alert .do { font-family: var(--mono); font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+  .alerts .more { font-family: var(--mono); font-size: 11px; color: var(--muted); padding-left: 4px; }
+
+  /* The factory can't be read: a lantern swings from the top of the page with the reason. */
+  .outage {
+    position: fixed; top: 0; left: 50%; width: max-content; max-width: min(520px, calc(100vw - 32px));
+    transform-origin: 50% 0; transform: translateX(-50%); padding-top: 26px; text-align: center;
+    animation: swing 5s ease-in-out infinite;
+  }
+  .outage::before { content: ""; position: absolute; top: 0; left: 50%; width: 1.5px; height: 26px; background: var(--faint); }
+  .outage-body {
+    padding: 9px 16px 10px; border: 1px solid var(--changes); border-radius: 12px;
+    background: var(--charcoal); box-shadow: 0 0 34px -6px color-mix(in srgb, var(--changes) 55%, transparent);
+  }
+  .outage-title { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; color: var(--changes); }
+  .outage-title .flame { width: 9px; height: 12px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: var(--changes); }
+  .outage-text { margin-top: 2px; font-family: var(--mono); font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+  @keyframes swing { 0%, 100% { transform: translateX(-50%) rotate(-2.4deg); } 50% { transform: translateX(-50%) rotate(2.4deg); } }
+  .coins { display: inline-flex; gap: 5px; }
+  .coin { width: 16px; height: 16px; border-radius: 50%; border: 1.5px dashed var(--faint); }
+  .coin.used {
+    border: 1.5px solid color-mix(in srgb, var(--changes) 60%, #000);
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--changes) 55%, #fff), var(--changes) 60%);
+  }
+  .coin.now { animation: pulse 1.6s ease-in-out infinite; }
+  .lives { color: var(--text); font-weight: 600; }
+  .lives .times { color: var(--muted); margin-right: 1px; }
+  .risk-high { color: var(--human); } .risk-medium { color: var(--changes); }
+  .repo {
+    color: var(--repo, var(--muted)); background: color-mix(in srgb, var(--repo, var(--muted)) 14%, transparent);
+    padding: 0 6px; border-radius: 4px; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Corners: pills in charcoal with the Opal hairline. */
+  .corner { position: fixed; display: flex; align-items: center; gap: 12px; }
+  .corner.top-right { top: 16px; right: 16px; }
+  .corner.bottom-right { bottom: 16px; right: 16px; }
+  .corner.bottom-left { bottom: 16px; left: 16px; }
+  .pill[aria-pressed="true"] { background: linear-gradient(var(--card-hover), var(--card-hover)) padding-box, var(--hairline) border-box; box-shadow: 0 0 14px -3px var(--opal-cyan); }
+  /* Pressed is said by a mark as well as by the glow. */
+  .pill[aria-pressed="true"]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; background: var(--active); }
+  .pill:disabled { opacity: .5; cursor: default; }
+  .cameras { display: flex; gap: 6px; }
+  .camera { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  /* Bottom centre: the last few things that happened, in plain words. */
+  .ticker {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); margin: 0; padding: 0; list-style: none;
+    display: grid; gap: 2px; justify-items: center; width: max-content; max-width: min(520px, calc(100vw - 760px)); pointer-events: none;
+    font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: center;
+  }
+  .ticker li {
+    max-width: 100%; padding: 1px 10px; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: color-mix(in srgb, var(--charcoal) 88%, transparent);
+  }
+  .ticker li:last-child { color: var(--text); }
+  .ticker li.human { color: color-mix(in srgb, var(--human) 62%, #fff); }
+  .ticker .at { margin-right: 8px; color: var(--muted); }
+  @media (max-width: 1180px) { .ticker { bottom: 60px; max-width: calc(100vw - 32px); } }
+
+  /* ?kiosk=1, a wall display: no status, links or menu; the controls and the pointer go when nobody is at it. */
+  .kiosk .status, .kiosk #menu-toggle { display: none; }
+  .kiosk .corner.bottom-left, .kiosk .corner.bottom-right { transition: opacity .4s; }
+  .kiosk.idle, .kiosk.idle * { cursor: none !important; }
+  .kiosk.idle .corner.bottom-left:not(:focus-within), .kiosk.idle .corner.bottom-right:not(:focus-within) { opacity: 0; pointer-events: none; }
+  .kiosk .ticker { bottom: 18px; max-width: min(720px, calc(100vw - 32px)); font-size: 14px; }
+
+  /* ?debug=1: take hold of the demo, cut the power, see the numbers. */
+  .debug {
+    position: fixed; left: 16px; bottom: 62px; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 290px); overflow: auto;
+    padding: 10px 12px 12px; border: 1px dashed var(--faint); border-radius: 10px; background: var(--panel);
+    font-family: var(--mono); font-size: 11px; color: var(--muted); display: grid; gap: 8px;
+  }
+  .debug h2 { margin: 0; font: inherit; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .debug .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .debug .row > span:first-child { width: 56px; color: var(--muted); }
+  .debug button, .debug select {
+    font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px; cursor: pointer;
+  }
+  .debug select { max-width: 150px; }
+  .debug button:hover:not(:disabled) { border-color: var(--muted); }
+  .debug button:disabled, .debug select:disabled { opacity: .45; cursor: default; }
+  .debug button[aria-pressed="true"] { border-color: var(--changes); color: var(--changes); }
+  .debug pre { margin: 6px 0 0; max-height: 180px; overflow: auto; font-size: 10px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .debug summary { cursor: pointer; }
+  .pill {
+    display: inline-block; padding: 6px 15px; border: 1px solid transparent; border-radius: 999px;
+    background: linear-gradient(var(--charcoal), var(--charcoal)) padding-box, var(--hairline) border-box;
+    font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; cursor: pointer; white-space: nowrap;
+  }
+  .pill:hover { background: linear-gradient(var(--card-hover), var(--card-hover)) padding-box, var(--hairline) border-box; }
+  .status { font-family: var(--mono); font-size: 12px; color: var(--muted); max-width: 46vw; text-align: right; }
+  .status .dot {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--pass); margin-right: 6px; vertical-align: 1px;
+    box-shadow: 0 0 6px color-mix(in srgb, var(--pass) 70%, transparent);
+  }
+  .status.error { color: var(--human); }
+  .status.error .dot { background: var(--human); box-shadow: none; }
+  .demo-tag {
+    padding: 2px 9px; border: 1px solid var(--changes); border-radius: 6px; color: var(--changes);
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    background: color-mix(in srgb, var(--charcoal) 88%, transparent);
+  }
+  .banners {
+    position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+    display: grid; gap: 6px; width: max-content; max-width: min(720px, calc(100vw - 32px));
+  }
+  .banner {
+    padding: 9px 14px; border: 1px solid var(--human); border-radius: 8px; background: var(--charcoal);
+    color: var(--human); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere;
+  }
+
+  /* Items: every job as a list. It needs no canvas. */
+  .tray, .panel, .menu {
+    position: fixed; right: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 16px 40px -12px #000;
+  }
+  .tray {
+    bottom: 62px; width: min(860px, calc(100vw - 32px)); max-height: min(62vh, 560px);
+    display: grid; grid-template-rows: auto 1fr;
+  }
+  .tray header { display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px 16px; border-bottom: 1px solid var(--line); }
+  .tray .all { padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; background: none; cursor: pointer; font-size: 12px; color: var(--muted); }
+  .tray .all:hover { color: var(--text); border-color: var(--muted); }
+  .tray h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .tray-body { overflow: auto; min-height: 0; }
+  .tray table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .tray th {
+    position: sticky; top: 0; background: var(--panel); padding: 7px 10px; text-align: left;
+    font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+  }
+  .tray td { padding: 6px 10px; border-top: 1px solid var(--line); vertical-align: middle; color: var(--muted); }
+  .tray tbody tr { cursor: pointer; }
+  .tray tbody tr:hover { background: var(--card-hover); }
+  .tray tr.human td:first-child { box-shadow: inset 3px 0 0 var(--human); }
+  .tray td.num { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+  .tray td.title { min-width: 180px; }
+  .tray td .flag { display: block; white-space: normal; }
+  .tray .open { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--text); }
+  .tray .open:hover { text-decoration: underline; }
+  .tray .round .r { display: none; }
+  .tray .cells { flex-wrap: nowrap; }
+  .tray .chip { flex: 0 0 auto; padding: 2px 6px; }
+  .note { margin: 0; padding: 8px 16px 10px; font-size: 12px; color: var(--muted); }
+  .note:empty { display: none; }
+  .bad { color: var(--human); }
+  .close {
+    margin-left: auto; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line);
+    background: none; cursor: pointer; color: var(--muted); font-size: 17px; line-height: 1;
+  }
+  .close:hover { color: var(--text); border-color: var(--muted); }
+
+  /* The Menu: settings, what the shapes mean, the keys. */
+  .menu { top: 62px; width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 78px); display: grid; grid-template-rows: auto 1fr; }
+  .menu header { display: flex; align-items: center; padding: 10px 12px 8px 16px; border-bottom: 1px solid var(--line); }
+  .menu h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .menu h2:focus { outline: none; }
+  .menu-body { overflow-y: auto; min-height: 0; padding: 4px 16px 14px; }
+  .menu h3 { margin: 14px 0 6px; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .setting { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; padding: 4px 0; border: 0; font-size: 13px; }
+  .setting legend { float: left; padding: 0; width: 64px; }
+  .setting small { flex-basis: 100%; padding-left: 24px; font-size: 11.5px; color: var(--muted); }
+  fieldset.setting small { padding-left: 0; }
+  .setting input { accent-color: var(--opal-cyan); margin: 0 4px 0 0; }
+  .setting label { margin-right: 10px; white-space: nowrap; }
+  .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  .legend li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+  .legend canvas { width: 20px; height: 20px; }
+  .legend b { color: var(--text); font-weight: 600; }
+  .keys { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
+  .keys dt { font-family: var(--mono); font-size: 11px; color: var(--text); }
+  .keys dd { margin: 0; }
+  kbd { padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--card); font: inherit; }
+  .menu .note { padding: 12px 0 0; }
+
+  /* The job panel: what the board's card says, and the way to its drawer. */
+  .panel { top: 62px; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 78px); overflow-y: auto; padding: 16px 18px 18px; }
+  .panel.human {
+    border-color: var(--human);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--human) 40%, transparent), 0 16px 40px -12px #000;
+  }
+  .panel .close { position: absolute; top: 12px; right: 12px; }
+  .panel .num { display: flex; align-items: center; gap: 8px; margin-right: 36px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .panel h2 { margin: 4px 0 6px; font-size: 16px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+  .panel h2:focus { outline: none; }
+  .where { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; color: var(--muted); }
+  .flag { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--human); white-space: nowrap; align-self: center; }
+  .flag.wait { color: var(--changes); }
+  .rounds { margin-top: 12px; display: grid; gap: 5px; }
+  .rounds:empty { display: none; }
+  .rounds .note { padding: 2px 0 0; }
+  .round { display: flex; align-items: center; gap: 4px; }
+  .round .cells { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
+  .round .r { font-family: var(--mono); font-size: 10px; color: var(--muted); width: 20px; }
+  .chip {
+    flex: 1; text-align: center; font-family: var(--mono); font-size: 10px; white-space: nowrap;
+    padding: 2px 4px; border-radius: 4px; border: 1px dashed var(--faint); color: var(--muted);
+  }
+  .chip .mark { margin-right: 3px; }
+  /* Being worked on right now: brighter than the rest, so its slow pulse never dips below what can be read. */
+  .chip.wait { color: var(--text); border-color: var(--muted); animation: breathe 1.6s ease-in-out infinite; }
+  .chip.PASS { border: 1px solid transparent; color: var(--pass); background: color-mix(in srgb, var(--pass) 14%, transparent); }
+  .chip.CHANGES { border: 1px solid transparent; color: var(--changes); background: color-mix(in srgb, var(--changes) 16%, transparent); }
+  .chip.FAIL { border: 1px solid transparent; color: var(--human); background: color-mix(in srgb, var(--human) 16%, transparent); }
+  .chip.bad { border: 1px solid var(--human); color: var(--human); }
+  /* Advisory reviewers are on trial: their CHANGES don't block, so they read as an outline, not a fill. */
+  .chip.adv.PASS { background: transparent; border: 1px dashed var(--pass); }
+  .chip.adv.CHANGES { background: transparent; border: 1px dashed var(--changes); }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 12px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .links a { color: var(--active); text-decoration: none; }
+  .links a:hover { text-decoration: underline; }
+  .hint {
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11px; color: var(--muted); line-height: 1.6; overflow-wrap: anywhere;
+  }
+  .panel .pill { margin-top: 16px; }
+  .panel > .note { padding: 14px 0 0; }
+  .noscript { position: fixed; inset: auto 16px 16px; color: var(--muted); }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+  /* Less motion, asked for by the system's setting or the Menu's: nothing pulses, swings or fades. */
+  @media (prefers-reduced-motion: reduce) {
+    .coin.now, .chip.wait, .alerts-head.human .lamp, .outage { animation: none; }
+    .kiosk .corner.bottom-left, .kiosk .corner.bottom-right { transition: none; }
+  }
+  .less-motion .coin.now, .less-motion .chip.wait, .less-motion .alerts-head.human .lamp, .less-motion .outage { animation: none; }
+  .less-motion.kiosk .corner.bottom-left, .less-motion.kiosk .corner.bottom-right { transition: none; }
+
+  /* No canvas to draw on: the list is the page. */
+  .no-canvas { overflow: auto; }
+  .no-canvas #floor, .no-canvas .products, .no-canvas #items-all, .no-canvas .corner.bottom-right, .no-canvas .corner.bottom-left, .no-canvas #items-close, .no-canvas .ticker { display: none; }
+  .no-canvas .left { position: static; margin: 16px; }
+  .no-canvas .tray { position: static; width: auto; max-height: none; margin: 16px; }
+
+  @media (max-width: 640px) {
+    .left { top: 52px; left: 12px; }
+    .plate { padding: 9px 12px 10px; }
+    .plate-title { font-size: 17px; }
+    .corner.top-right { top: 12px; right: 12px; left: 12px; justify-content: flex-end; }
+    .panel { top: 12px; right: 12px; max-height: calc(100vh - 24px); }
+    .menu { top: 52px; right: 12px; max-height: calc(100vh - 64px); }
+    .tray { right: 12px; }
+    .corner.bottom-left { bottom: 12px; left: 12px; right: 12px; flex-wrap: wrap; gap: 6px; }
+    .corner.bottom-right { bottom: 58px; right: 12px; }
+    .camera, .ticker { display: none; }
+  }
+</style>
+</head>
+<body>
+<h1 class="sr">Opal Works</h1>
+
+<!-- The island. Each job on it also has a button in #products, so it can be reached without a mouse. -->
+<canvas id="floor" aria-hidden="true"></canvas>
+<div id="products" class="products" role="group" aria-label="Jobs on the island"></div>
+<div id="districts" class="products" role="group" aria-label="Districts: list the jobs in one"></div>
+
+<div class="left">
+  <section class="plate" id="plate" aria-label="Job in focus">
+    <div class="plate-kicker" id="plate-kicker">Opal Works</div>
+    <div class="plate-title" id="plate-title">Connecting…</div>
+    <div class="plate-sub" id="plate-sub"></div>
+    <div class="plate-hint" id="plate-hint"></div>
+    <div class="plate-row" id="plate-row" hidden>
+      <span class="coins" id="plate-coins" role="img"></span>
+      <span class="lives" id="plate-lives"></span>
+      <span class="cost" id="plate-cost"></span>
+      <span class="risk" id="plate-risk"></span>
+    </div>
+  </section>
+  <!-- Who is waiting for a person, and what to do about it: the board's words for the card. -->
+  <nav class="alerts" id="alerts" aria-label="Waiting for a person" hidden>
+    <button class="alerts-head" id="alerts-head" type="button" aria-expanded="true" aria-controls="alerts-list"></button>
+    <ul id="alerts-list"></ul>
+  </nav>
+</div>
+<!-- What just happened, for a screen reader: one sentence at a time, no faster than one every three seconds. -->
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+
+<nav class="corner top-right" aria-label="Opal Works">
+  <span class="demo-tag" id="demo-tag" hidden title="Scripted jobs, not the real factory">Demo</span>
+  <span class="status" id="status">connecting…</span>
+  <button class="pill" id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu" title="Settings, what the shapes mean, the keys (?)">Menu</button>
+</nav>
+<div id="banner" class="banners" role="alert"></div>
+<div class="outage" id="outage" role="alert" hidden>
+  <div class="outage-body">
+    <div class="outage-title"><span class="flame" aria-hidden="true"></span><span id="outage-title">Connection lost</span></div>
+    <div class="outage-text" id="outage-text"></div>
+  </div>
+</div>
+
+<div class="corner bottom-left">
+  <div class="cameras" role="group" aria-label="Camera">
+    <button class="pill" id="camera-overview" type="button" aria-pressed="true" title="Map view: the whole island (M)">Map view</button>
+    <button class="pill" id="camera-follow" type="button" aria-pressed="false" title="Follow: the camera stays with one job (F)">Follow</button>
+    <button class="pill" id="camera-tour" type="button" aria-pressed="false" title="Tour: the camera moves in on whatever just happened (T)">Tour</button>
+  </div>
+  <span class="camera" id="camera-mode">overview</span>
+</div>
+<aside class="debug" id="debug" aria-label="Debug" hidden></aside>
+
+<div class="corner bottom-right">
+  <button class="pill" id="sound-toggle" type="button" aria-pressed="false" title="Sound: off until you turn it on (S)">Sound</button>
+  <button class="pill" id="items-toggle" type="button" aria-expanded="false" aria-controls="items" title="Every job, as a list (I)">Items</button>
+</div>
+
+<!-- The last few things that happened. The same sentences are spoken through #live, so this copy is for the eye only. -->
+<ol class="ticker" id="ticker" aria-hidden="true"></ol>
+
+<section class="menu" id="menu" role="dialog" aria-labelledby="menu-title" hidden>
+  <header>
+    <h2 id="menu-title" tabindex="-1">Menu</h2>
+    <button class="close" id="menu-close" type="button" aria-label="Close the menu">×</button>
+  </header>
+  <div class="menu-body">
+    <h3 id="menu-settings">Settings</h3>
+    <label class="setting"><input type="checkbox" id="set-sound"><span>Sound</span><small id="set-sound-note">Off until you turn it on. The siren sounds for six seconds, then stops.</small></label>
+    <label class="setting"><input type="checkbox" id="set-hum"><span>Conveyor hum</span><small>Quiet, and only while sound is on.</small></label>
+    <label class="setting"><input type="checkbox" id="set-motion"><span>Less motion</span><small id="set-motion-note">No shake, no bursts, and a camera that cuts instead of travelling.</small></label>
+    <fieldset class="setting" id="set-camera">
+      <legend>Camera</legend>
+      <label><input type="radio" name="camera" value="overview">Map view</label>
+      <label><input type="radio" name="camera" value="follow">Follow</label>
+      <label><input type="radio" name="camera" value="tour">Tour</label>
+    </fieldset>
+    <fieldset class="setting" id="set-quality">
+      <legend>Quality</legend>
+      <label><input type="radio" name="quality" value="auto">Auto</label>
+      <label><input type="radio" name="quality" value="high">High</label>
+      <label><input type="radio" name="quality" value="low">Low</label>
+      <small id="set-quality-note"></small>
+    </fieldset>
+    <h3 id="menu-legend-title">What the shapes mean</h3>
+    <ul class="legend" id="menu-legend" aria-labelledby="menu-legend-title"></ul>
+    <h3 id="menu-keys">Keys</h3>
+    <dl class="keys">
+      <dt><kbd>Tab</kbd></dt><dd>through the jobs on the island, then the controls</dd>
+      <dt><kbd>Enter</kbd></dt><dd>open the job in focus</dd>
+      <dt><kbd>M</kbd></dt><dd>map view: the whole island</dd>
+      <dt><kbd>F</kbd></dt><dd>follow the job in focus</dd>
+      <dt><kbd>T</kbd></dt><dd>tour: move in on whatever just happened</dd>
+      <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>zoom in and out</dd>
+      <dt><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></dt><dd>move the view, once zoomed in</dd>
+      <dt>Pointer</dt><dd>wheel or pinch to zoom, drag to move, double-click to focus</dd>
+      <dt><kbd>S</kbd></dt><dd>sound on or off</dd>
+      <dt><kbd>I</kbd></dt><dd>the Items list: every job, with no canvas</dd>
+      <dt><kbd>?</kbd></dt><dd>this menu</dd>
+      <dt><kbd>Esc</kbd></dt><dd>close what is open, then back to the whole island</dd>
+    </dl>
+    <p class="note" id="menu-note">Choices are remembered in this browser. A link's parameters win: <span id="menu-params">?camera= ?sound=1 ?quality= ?kiosk=1</span>.</p>
+  </div>
+</section>
+
+<section class="tray" id="items" aria-labelledby="items-title" hidden>
+  <header>
+    <h2 id="items-title">Items</h2>
+    <button class="all" id="items-all" type="button" hidden>Show every job</button>
+    <button class="close" id="items-close" type="button" aria-label="Close the list">×</button>
+  </header>
+  <div class="tray-body">
+    <table>
+      <thead>
+        <tr><th scope="col">Job</th><th scope="col">Title</th><th scope="col">Where</th><th scope="col">Round</th><th scope="col">Verdicts</th><th scope="col">Tokens / cost</th></tr>
+      </thead>
+      <tbody id="items-rows"></tbody>
+    </table>
+    <p class="note" id="items-note"></p>
+  </div>
+</section>
+
+<aside class="panel" id="panel" role="dialog" aria-labelledby="panel-title" hidden>
+  <button class="close" id="panel-close" type="button" aria-label="Close">×</button>
+  <div class="num" id="panel-num"></div>
+  <h2 id="panel-title" tabindex="-1"></h2>
+  <div class="where" id="panel-where"></div>
+  <div class="rounds" id="panel-rounds"></div>
+  <div class="meta" id="panel-meta"></div>
+  <div class="links" id="panel-links"></div>
+  <div class="hint" id="panel-hint" hidden></div>
+  <p class="note" id="panel-demo" hidden>A scripted demo job, not a real one.</p>
+</aside>
+
+<noscript><p class="noscript">Opal Works needs JavaScript. The board does too.</p></noscript>
+
+<!-- Classic scripts, in order. Not modules: python's http.server can serve .js as text/plain on Windows. -->
+<script src="floor/tables.js"></script>
+<script src="floor/data.js"></script>
+<script src="floor/state.js"></script>
+<script src="floor/motion.js"></script>
+<script src="floor/alarm.js"></script>
+<script src="floor/quality.js"></script>
+<script src="floor/prefs.js"></script>
+<script src="floor/news.js"></script>
+<script src="floor/audio.js"></script>
+<script src="floor/demo.js"></script>
+<script src="floor/art.js"></script>
+<script src="floor/goods.js"></script>
+<script src="floor/cast.js"></script>
+<script src="floor/scene.js"></script>
+<script src="floor/props.js"></script>
+<script src="floor/camera.js"></script>
+<script src="floor/render.js"></script>
+<script src="floor/hud.js"></script>
+<script src="floor/debug.js"></script>
+<script src="floor/main.js"></script>
+</body>
+</html>
