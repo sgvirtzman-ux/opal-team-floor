@@ -1,3 +1,7 @@
 # Python bytecode caches, written whenever a module is imported.
 __pycache__/
 *.pyc
+
+# The reader's local settings hold a Jira token.
+reader/local.settings.json
+.venv/
