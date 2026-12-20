@@ -1,0 +1,15 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "JIRA_SITE": "https://<name>.atlassian.net",
+    "JIRA_EMAIL": "<the read-only service account's email>",
+    "JIRA_TOKEN": "<its API token; in Azure this is a Key Vault reference, never a plain value>",
+    "JIRA_PROJECTS": "PROJ",
+    "JIRA_STAGE_FIELD": "Factory stage",
+    "BLOB_ACCOUNT_URL": "https://<account>.blob.core.windows.net",
+    "BLOB_CONTAINER": "$web",
+    "BLOB_PREFIX": "<the secret path>"
+  }
+}
