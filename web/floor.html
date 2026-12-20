@@ -180,7 +180,7 @@
   @media (max-width: 1180px) { .ticker { bottom: 60px; max-width: calc(100vw - 32px); } }
 
   /* ?kiosk=1, a wall display: no status, links or menu; the controls and the pointer go when nobody is at it. */
-  .kiosk .status, .kiosk #board-link, .kiosk #menu-toggle { display: none; }
+  .kiosk .status, .kiosk #menu-toggle { display: none; }
   .kiosk .corner.bottom-left, .kiosk .corner.bottom-right { transition: opacity .4s; }
   .kiosk.idle, .kiosk.idle * { cursor: none !important; }
   .kiosk.idle .corner.bottom-left:not(:focus-within), .kiosk.idle .corner.bottom-right:not(:focus-within) { opacity: 0; pointer-events: none; }
@@ -403,7 +403,6 @@
 <nav class="corner top-right" aria-label="Opal Works">
   <span class="demo-tag" id="demo-tag" hidden title="Scripted jobs, not the real factory">Demo</span>
   <span class="status" id="status">connecting…</span>
-  <a class="pill" id="board-link" href="dashboard.html" title="The board: run the factory from there">Board</a>
   <button class="pill" id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu" title="Settings, what the shapes mean, the keys (?)">Menu</button>
 </nav>
 <div id="banner" class="banners" role="alert"></div>
@@ -502,8 +501,7 @@
   <div class="meta" id="panel-meta"></div>
   <div class="links" id="panel-links"></div>
   <div class="hint" id="panel-hint" hidden></div>
-  <a class="pill primary" id="panel-board" href="dashboard.html">Open in board</a>
-  <p class="note" id="panel-demo" hidden>A scripted demo job: it isn’t on the board.</p>
+  <p class="note" id="panel-demo" hidden>A scripted demo job, not a real one.</p>
 </aside>
 
 <noscript><p class="noscript">Opal Works needs JavaScript. The board does too.</p></noscript>

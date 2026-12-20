@@ -340,9 +340,7 @@
         fill($('panel-links'), ...links(view))
         fill($('panel-hint'), ...view.hint.map((line) => el('div', { text: line })))
         $('panel-hint').hidden = !view.hint.length
-        // The demo's jobs are scripted; the board has never heard of them.
-        $('panel-board').hidden = demo
-        $('panel-board').href = `dashboard.html#job=${encodeURIComponent(view.id)}`
+        // The team floor has no board to open a job in (Opal's floor did); the job's own links are above.
         $('panel-demo').hidden = !demo
       }
       if (opened && focus) $('panel-title').focus()

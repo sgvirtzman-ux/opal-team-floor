@@ -325,7 +325,7 @@ fetches = re.findall(r"\bfetch\(([^)]*)\)", main_src)
 check("the page only ever reads: every fetch is a plain GET, and config.json is never written", fetches and all(f == "url, { cache: 'no-store' }" for f in fetches), fetches)
 hud_t = tables["hud"]
 check("the kiosk hides the pointer after three idle seconds", hud_t["idleMs"] == 3000 and "T.hud.idleMs" in main_src and re.search(r"\.kiosk\.idle[^{]*\{ cursor: none", page) is not None)
-check("the kiosk hides the status, the board link and the menu button", re.search(r"\.kiosk \.status, \.kiosk #board-link, \.kiosk #menu-toggle \{ display: none; \}", page) is not None)
+check("the kiosk hides the status and the menu button", re.search(r"\.kiosk \.status, \.kiosk #menu-toggle \{ display: none; \}", page) is not None)
 check("the kiosk starts in Tour, and asks for fullscreen from a click", "kiosk ? 'tour'" in prefs_src
       and re.search(r"addEventListener\('click', \(\) => \{[^}]*requestFullscreen", main_src, re.S) is not None)
 check("the DEMO tag stays in the kiosk", ".kiosk .demo-tag" not in page and ".kiosk #demo-tag" not in page)
@@ -460,7 +460,9 @@ check("the contract was pinned from that commit (or a later sync), and says so",
       fork is not None and (CONTRACT["opal_commit"] or "").startswith(fork.group(1)), (fork and fork.group(1), CONTRACT["opal_commit"]))
 
 # ---- The board link ---------------------------------------------------------------
-# The team floor has no board. Opal's floor still links to one; #5 decides what that link becomes.
+# The team floor has no board, so it links to none: Opal's Board button and Open in board are gone.
+check("nothing links to a board that isn't here", not found(r"dashboard\.html") and 'id="board-link"' not in page and 'id="panel-board"' not in page,
+      found(r"dashboard\.html"))
 
 # ---- Tokens beside the cost, written the same on the board and the floor page --------
 
