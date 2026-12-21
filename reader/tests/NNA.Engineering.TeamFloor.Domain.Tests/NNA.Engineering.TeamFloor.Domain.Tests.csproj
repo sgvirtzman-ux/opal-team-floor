@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NNA.Engineering.TeamFloor.Domain\NNA.Engineering.TeamFloor.Domain.csproj" />
+  </ItemGroup>
+</Project>

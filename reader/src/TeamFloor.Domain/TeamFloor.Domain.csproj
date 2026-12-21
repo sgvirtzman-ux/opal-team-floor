@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- The innermost ring: no project references and no packages. The BCL only. -->
-  <ItemGroup>
-    <InternalsVisibleTo Include="TeamFloor.Domain.Tests" />
-  </ItemGroup>
-</Project>
