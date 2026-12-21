@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using NNA.Engineering.TeamFloor.Domain.Snapshots;
 
 namespace NNA.Engineering.TeamFloor.Application.Snapshots;
@@ -12,6 +13,7 @@ public static class SnapshotJson
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         WriteIndented = false,
+        Converters = { new TimeConverter() },
     };
 
     public static byte[] Encode(TeamSnapshot snapshot)
@@ -39,16 +41,25 @@ public static class SnapshotJson
         }
     }
 
-    /// <summary>True when two snapshots differ in nothing but when they were made.</summary>
-    public static bool SameContent(TeamSnapshot? a, TeamSnapshot? b)
+    /// <summary>
+    /// The snapshot's own times (<c>generated_at</c>, <c>reader_error.at</c>) as <see cref="SnapshotTime"/>
+    /// writes them. A stored time that isn't one reads as the earliest time there is, so the rest of
+    /// the snapshot still stands: it is then never young, and an error's start is taken as unknown.
+    /// </summary>
+    private sealed class TimeConverter : JsonConverter<DateTimeOffset>
     {
-        if (a is null || b is null)
+        public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            return false;
+            if (reader.TokenType != JsonTokenType.String)
+            {
+                reader.Skip();
+                return default;
+            }
+
+            return SnapshotTime.Parse(reader.GetString()) ?? default;
         }
 
-        var left = JsonSerializer.SerializeToNode(a with { GeneratedAt = string.Empty }, Options);
-        var right = JsonSerializer.SerializeToNode(b with { GeneratedAt = string.Empty }, Options);
-        return JsonNode.DeepEquals(left, right);
+        public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options)
+            => writer.WriteStringValue(SnapshotTime.Format(value));
     }
 }

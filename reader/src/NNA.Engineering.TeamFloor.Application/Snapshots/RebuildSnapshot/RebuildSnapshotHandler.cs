@@ -69,16 +69,13 @@ public sealed partial class RebuildSnapshotHandler(
         {
             // The last good snapshot stays up, marked with what went wrong and since when.
             LogJiraFailed(e.Message);
-            var since = previous?.ReaderError?.At ?? SnapshotTime.Format(now);
-            fresh = (previous ?? builder.Empty(now)) with
-            {
-                GeneratedAt = SnapshotTime.Format(now),
-                ReaderError = new ReaderError(since, e.Kind),
-            };
+            fresh = (previous ?? TeamSnapshot.Empty(now)).WithReaderError(e.Kind, now);
             outcome = RebuildOutcome.JiraFailed;
         }
 
-        if (outcome == RebuildOutcome.Written && SnapshotJson.SameContent(previous, fresh) && IsYoung(previous!, now))
+        // An unchanged snapshot is written again only once the stored one is older than the heartbeat.
+        var heartbeat = TimeSpan.FromSeconds(options.Value.HeartbeatSeconds);
+        if (outcome == RebuildOutcome.Written && previous is not null && fresh.HasSameContentAs(previous) && previous.IsYoungerThan(heartbeat, now))
         {
             return RebuildOutcome.Unchanged;
         }
@@ -105,19 +102,6 @@ public sealed partial class RebuildSnapshotHandler(
         }
 
         return outcome;
-    }
-
-    // An unchanged snapshot is written again only once the stored one is older than the heartbeat,
-    // so the floor can tell a quiet team from a dead reader by the snapshot's age.
-    private bool IsYoung(TeamSnapshot stored, DateTimeOffset now)
-    {
-        if (SnapshotTime.Parse(stored.GeneratedAt) is not { } made)
-        {
-            return false;
-        }
-
-        var age = (now - made).TotalSeconds;
-        return age >= 0 && age < options.Value.HeartbeatSeconds;
     }
 
     [LoggerMessage(EventId = 1001, Level = LogLevel.Information, Message = "Snapshot written: {Jobs} jobs, {Factories} factories, skipped {UnknownFormat} unknown format, {NoProperty} no property, {Invalid} invalid")]
