@@ -21,7 +21,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Reader tests
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: C# reader build and tests
+        working-directory: reader
+        run: |
+          dotnet build --configuration Release
+          dotnet test --configuration Release --no-build
+      - name: Python reader tests
         run: |
           pip install -q -r reader/requirements.txt
           python3 -m unittest discover -s tests -p "test_reader.py" -v 2>&1 | tee reader.out
