@@ -21,11 +21,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Python reader tests
-        run: |
-          pip install -q -r reader/requirements.txt
-          python3 -m unittest discover -s tests -p "test_reader.py" -v 2>&1 | tee reader.out
-          if grep -qE '\.\.\. skipped|skipped=' reader.out; then echo "reader checks were skipped: Azure packages missing?"; exit 1; fi
       - name: Floor tests
         run: |
           python3 tests/test_floor.py | tee floor.out

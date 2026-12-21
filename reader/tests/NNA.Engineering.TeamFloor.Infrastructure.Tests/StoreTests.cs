@@ -126,6 +126,18 @@ public sealed class BlobStoreTests : StoreContract, IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_failure_says_what_failed_and_names_no_secret()
+    {
+        var missing = new BlobContainerClient(
+            Environment.GetEnvironmentVariable("AZURITE_BLOB_CONNECTION_STRING") ?? "UseDevelopmentStorage=true", $"gone{Guid.NewGuid():N}");
+        var store = new BlobSnapshotStore(missing, $"{Prefix}/snapshot.json");
+        (await store.GetAsync(TestContext.Current.CancellationToken)).ShouldBeNull(); // nothing there reads as nothing
+        var error = await Should.ThrowAsync<InvalidOperationException>(() => store.TryPutAsync(TeamSnapshot.Empty(T0), null, TestContext.Current.CancellationToken));
+        error.Message.ShouldBe("can't write the snapshot blob (HTTP 404, ContainerNotFound)");
+        error.InnerException.ShouldBeNull(); // the SDK's own exception carries request details; it isn't passed on
+    }
+
+    [Fact]
     public void The_blob_name_comes_from_the_prefix_whatever_its_slashes() =>
         new SnapshotStoreOptions { Prefix = "/abc12345/" }.BlobName.ShouldBe("abc12345/snapshot.json");
 }

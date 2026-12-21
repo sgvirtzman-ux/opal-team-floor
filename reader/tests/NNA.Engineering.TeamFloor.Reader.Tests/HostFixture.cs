@@ -97,6 +97,9 @@ internal sealed class CountingTicketSource : ITicketSource
     /// <summary>When set, a search waits on it before answering.</summary>
     public TaskCompletionSource? Gate { get; set; }
 
+    /// <summary>When set, the next search throws something the handler doesn't expect (a bug, say).</summary>
+    public bool CrashNext { get; set; }
+
     public async Task<IReadOnlyList<TicketRecord>> SearchAsync(CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _searches);
@@ -107,6 +110,11 @@ internal sealed class CountingTicketSource : ITicketSource
             if (Gate is { } gate)
             {
                 await gate.Task.WaitAsync(cancellationToken);
+            }
+            if (CrashNext)
+            {
+                CrashNext = false;
+                throw new InvalidOperationException("a bug in a rebuild");
             }
             using var doc = JsonDocument.Parse("""{"format":1,"factory":"sam","job":"001-x","stage":"build"}""");
             return [new TicketRecord("PROJ-1", "a", "In Progress", doc.RootElement.Clone())];

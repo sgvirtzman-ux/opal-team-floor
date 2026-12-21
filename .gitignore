@@ -2,9 +2,5 @@
 __pycache__/
 *.pyc
 
-# The reader's local settings hold a Jira token.
-reader/local.settings.json
-.venv/
-
 # The reader writes this in local development (SnapshotStore:Kind=File).
 /web/snapshot.json

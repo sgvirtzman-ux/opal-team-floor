@@ -89,6 +89,17 @@ public sealed class HostTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rebuild_that_crashes_doesnt_jam_the_doorbell()
+    {
+        _tickets.CrashNext = true;
+        await Ring();
+        await Host.Until(() => _tickets.Searches == 2 && !_tickets.CrashNext, what: "the crashing rebuild");
+        await Ring();
+        await Host.Until(() => _tickets.Searches == 3, what: "the rebuild after the crash");
+        await Host.Until(() => _tickets.Running == 0, what: "it to finish");
+    }
+
+    [Fact]
     public async Task Status_needs_the_key_and_shows_the_last_rebuild()
     {
         await _host.Scenario(s =>
