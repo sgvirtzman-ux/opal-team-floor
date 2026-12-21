@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/TeamFloor.Domain/TeamFloor.Domain.csproj" />
+    <Project Path="src/TeamFloor.Application/TeamFloor.Application.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TeamFloor.Domain.Tests/TeamFloor.Domain.Tests.csproj" />
+    <Project Path="tests/TeamFloor.Application.Tests/TeamFloor.Application.Tests.csproj" />
   </Folder>
 </Solution>
