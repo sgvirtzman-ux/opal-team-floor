@@ -1,0 +1,8 @@
+# The C# solution uses CRLF, like the team's other .NET solutions.
+# The Python reader in teamfloor/ keeps LF.
+src/** text eol=crlf
+*.sln text eol=crlf
+*.props text eol=crlf
+nuget.config text eol=crlf
+global.json text eol=crlf
+.editorconfig text eol=crlf

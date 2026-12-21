@@ -5,3 +5,12 @@ __pycache__/
 # The reader's local settings hold a Jira token.
 reader/local.settings.json
 .venv/
+
+# The C# reader's build output and test results. Its local settings live in
+# user secrets (dotnet user-secrets), outside the repo.
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+.idea/
