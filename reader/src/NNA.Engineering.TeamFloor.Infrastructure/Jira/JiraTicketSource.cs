@@ -15,8 +15,11 @@ namespace NNA.Engineering.TeamFloor.Infrastructure.Jira;
 /// and reads nothing else from the answer. Failures become <see cref="TicketSourceUnavailableException"/>
 /// with a plain kind: never the token, the request, the response body or ticket text.
 /// </summary>
-internal sealed class JiraTicketSource(HttpClient http, IOptions<JiraOptions> jira, IOptions<ReaderOptions> reader) : ITicketSource
+internal sealed class JiraTicketSource(IHttpClientFactory clients, IOptions<JiraOptions> jira, IOptions<ReaderOptions> reader) : ITicketSource
 {
+    /// <summary>The named HttpClient, with the resilience pipeline, registered in DependencyInjection.</summary>
+    public const string ClientName = "jira";
+
     public const string SearchPath = "rest/api/3/search/jql";
     public const int PageSize = 100;
     public const int MaxPages = 50; // 5,000 tickets: far more than a team's factories have open
@@ -52,7 +55,7 @@ internal sealed class JiraTicketSource(HttpClient http, IOptions<JiraOptions> ji
         HttpResponseMessage response;
         try
         {
-            response = await http.SendAsync(request, cancellationToken);
+            response = await clients.CreateClient(ClientName).SendAsync(request, cancellationToken);
         }
         catch (Exception e) when (e is HttpRequestException or TimeoutRejectedException
             || (e is TaskCanceledException && !cancellationToken.IsCancellationRequested))

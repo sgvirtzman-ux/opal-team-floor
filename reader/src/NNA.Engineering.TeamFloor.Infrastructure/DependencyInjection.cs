@@ -1,5 +1,3 @@
-using Azure.Identity;
-using Azure.Storage.Blobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NNA.Engineering.TeamFloor.Application.Abstractions;
@@ -20,7 +18,10 @@ public static class DependencyInjection
         services.AddOptions<SnapshotStoreOptions>().BindConfiguration(SnapshotStoreOptions.Section).ValidateOnStart();
         services.AddSingleton<IValidateOptions<SnapshotStoreOptions>>(new SnapshotStoreOptionsValidator(isDevelopment));
 
-        services.AddHttpClient<ITicketSource, JiraTicketSource>((sp, http) =>
+        // A named client and a constructor-registered source: the message bus builds its handlers ahead of time
+        // and won't take services that only a factory lambda can make.
+        services.AddSingleton<ITicketSource, JiraTicketSource>();
+        services.AddHttpClient(JiraTicketSource.ClientName, (sp, http) =>
             {
                 http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<JiraOptions>>().Value.SiteRoot + "/");
                 http.Timeout = Timeout.InfiniteTimeSpan; // the resilience pipeline times each attempt
@@ -33,13 +34,7 @@ public static class DependencyInjection
                 pipeline.AddTimeout(JiraRetry.AttemptTimeout);
             });
 
-        services.AddSingleton<ISnapshotStore>(sp =>
-        {
-            var o = sp.GetRequiredService<IOptions<SnapshotStoreOptions>>().Value;
-            return o.Kind == SnapshotStoreKind.File
-                ? new FileSnapshotStore(o.FilePath)
-                : new BlobSnapshotStore(new BlobContainerClient(new Uri($"{o.AccountUrl.TrimEnd('/')}/{o.Container}"), new DefaultAzureCredential()), o.BlobName);
-        });
+        services.AddSingleton<ISnapshotStore, ConfiguredSnapshotStore>();
         services.AddSingleton<IRebuildLedger, InMemoryRebuildLedger>();
         return services;
     }
