@@ -1,0 +1,340 @@
+{
+  "site": "https://example.atlassian.net",
+  "now": "2026-12-20T18:00:00Z",
+  "tickets": [
+    {
+      "key": "PROJ-2",
+      "summary": "Second thing",
+      "status": "In Progress",
+      "property": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "002-second",
+        "repo": null,
+        "kind": "code",
+        "stage": "review",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": "PASS",
+        "reviews": {
+          "code": "pending"
+        },
+        "cause": null,
+        "cost_usd": 0.5,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null,
+        "tokens": 174800
+      }
+    },
+    {
+      "key": "PROJ-1",
+      "summary": "First   thing\n",
+      "status": "Done",
+      "property": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "001-first",
+        "repo": null,
+        "kind": "code",
+        "stage": "merged",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 3,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": "2026-12-20T17:30:00Z",
+        "pr_url": null
+      }
+    },
+    {
+      "key": "OPS-9",
+      "summary": "Alex's job",
+      "status": "In Progress",
+      "property": {
+        "format": 1,
+        "factory": "alex",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "001-first",
+        "repo": "web",
+        "kind": "code",
+        "stage": "needs-human",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "medium",
+        "surfaces": [
+          "ui",
+          "db"
+        ],
+        "gate": null,
+        "reviews": {},
+        "cause": "rounds-exhausted",
+        "cost_usd": 0.5,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "key": "PROJ-3",
+      "summary": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n\ttail",
+      "status": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+      "property": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "003-long",
+        "repo": null,
+        "kind": "code",
+        "stage": "build",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 0.5,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "key": "PROJ-4",
+      "summary": "everything wrong",
+      "status": "In Progress",
+      "property": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "SENTINEL-TICKET-TEXT",
+        "job": "004-nasty",
+        "repo": "SENTINEL-TICKET-TEXT repo with spaces",
+        "kind": "SENTINEL-TICKET-TEXT",
+        "stage": "build",
+        "round": "SENTINEL-TICKET-TEXT",
+        "round_limit": 3,
+        "risk": "SENTINEL-TICKET-TEXT",
+        "surfaces": [
+          "ui",
+          "SENTINEL-TICKET-TEXT surface"
+        ],
+        "gate": "SENTINEL-TICKET-TEXT",
+        "reviews": {
+          "code": "SENTINEL-TICKET-TEXT review body",
+          "SENTINEL-TICKET-TEXT key": "PASS",
+          "ux": "PASS"
+        },
+        "cause": "SENTINEL-TICKET-TEXT free text cause",
+        "cost_usd": "SENTINEL-TICKET-TEXT",
+        "started": "<SENTINEL-TICKET-TEXT>",
+        "ended": null,
+        "pr_url": "javascript:alert('SENTINEL-TICKET-TEXT')",
+        "spec": "SENTINEL-TICKET-TEXT spec",
+        "decision_text": "SENTINEL-TICKET-TEXT decision",
+        "worktree": "/home/SENTINEL-TICKET-TEXT/repo",
+        "tokens": true
+      }
+    },
+    {
+      "key": "PROJ-5",
+      "summary": "good link, bad numbers",
+      "status": "In Progress",
+      "property": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "005-edges",
+        "repo": null,
+        "kind": "code",
+        "stage": "build",
+        "round": 1001,
+        "round_limit": -1,
+        "risk": "low",
+        "surfaces": [],
+        "gate": "FAIL",
+        "reviews": {
+          "code": "CHANGES",
+          "db": "PASS",
+          "ui": 3
+        },
+        "cause": null,
+        "cost_usd": 2000000,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": "2026-12-20T17:30:00.123456+02:00",
+        "pr_url": "https://github.com/o/r/pull/5",
+        "tokens": 100000000000000.0
+      }
+    },
+    {
+      "key": "PROJ-6",
+      "summary": "from the future",
+      "status": "In Progress",
+      "property": {
+        "format": 2,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "001-add-a-thing",
+        "repo": null,
+        "kind": "code",
+        "stage": "build",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 0.5,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "key": "PROJ-7",
+      "summary": "format true",
+      "status": "In Progress",
+      "property": {
+        "format": true,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "001-add-a-thing",
+        "repo": null,
+        "kind": "code",
+        "stage": "build",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 0.5,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "key": "PROJ-8",
+      "summary": "no property",
+      "status": "In Progress",
+      "property": null
+    },
+    {
+      "key": "PROJ-9",
+      "summary": "string property",
+      "status": "In Progress",
+      "property": "just text"
+    },
+    {
+      "key": "PROJ-10",
+      "summary": "no stage",
+      "status": "In Progress",
+      "property": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "001-add-a-thing",
+        "repo": null,
+        "kind": "code",
+        "stage": null,
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 0.5,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "key": "PROJ-11",
+      "summary": "markup factory",
+      "status": "In Progress",
+      "property": {
+        "format": 1,
+        "factory": "<b>sam</b>",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "001-add-a-thing",
+        "repo": null,
+        "kind": "code",
+        "stage": "build",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 0.5,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "key": "not-a-key",
+      "summary": "bad key",
+      "status": "In Progress",
+      "property": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "012-bad-key",
+        "repo": null,
+        "kind": "code",
+        "stage": "build",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 0.5,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "key": "PROJ-13",
+      "summary": null,
+      "status": null,
+      "property": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "013-nulls",
+        "repo": null,
+        "kind": "code",
+        "stage": "build",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 0.5,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    }
+  ]
+}

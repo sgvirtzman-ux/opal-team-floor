@@ -1,0 +1,232 @@
+{
+  "format": 1,
+  "generated_at": "2026-12-20T18:00:00Z",
+  "reader_error": null,
+  "factories": {
+    "alex": {
+      "last_seen": null,
+      "online": null,
+      "color": null
+    },
+    "sam": {
+      "last_seen": null,
+      "online": null,
+      "color": null
+    }
+  },
+  "jobs": [
+    {
+      "factory": "alex",
+      "key": "OPS-9",
+      "summary": "Alex's job",
+      "url": "https://example.atlassian.net/browse/OPS-9",
+      "status": "In Progress",
+      "job": {
+        "format": 1,
+        "factory": "alex",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "001-first",
+        "repo": "web",
+        "kind": "code",
+        "stage": "needs-human",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "medium",
+        "surfaces": [
+          "ui",
+          "db"
+        ],
+        "gate": null,
+        "reviews": {},
+        "cause": "rounds-exhausted",
+        "cost_usd": 0.5,
+        "tokens": null,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "factory": "sam",
+      "key": "PROJ-1",
+      "summary": "First thing",
+      "url": "https://example.atlassian.net/browse/PROJ-1",
+      "status": "Done",
+      "job": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "001-first",
+        "repo": null,
+        "kind": "code",
+        "stage": "merged",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 3,
+        "tokens": null,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": "2026-12-20T17:30:00Z",
+        "pr_url": null
+      }
+    },
+    {
+      "factory": "sam",
+      "key": "PROJ-13",
+      "summary": "",
+      "url": "https://example.atlassian.net/browse/PROJ-13",
+      "status": null,
+      "job": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "013-nulls",
+        "repo": null,
+        "kind": "code",
+        "stage": "build",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 0.5,
+        "tokens": null,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "factory": "sam",
+      "key": "PROJ-2",
+      "summary": "Second thing",
+      "url": "https://example.atlassian.net/browse/PROJ-2",
+      "status": "In Progress",
+      "job": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "002-second",
+        "repo": null,
+        "kind": "code",
+        "stage": "review",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": "PASS",
+        "reviews": {
+          "code": "pending"
+        },
+        "cause": null,
+        "cost_usd": 0.5,
+        "tokens": 174800,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "factory": "sam",
+      "key": "PROJ-3",
+      "summary": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "url": "https://example.atlassian.net/browse/PROJ-3",
+      "status": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+      "job": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "003-long",
+        "repo": null,
+        "kind": "code",
+        "stage": "build",
+        "round": 1,
+        "round_limit": 3,
+        "risk": "low",
+        "surfaces": [],
+        "gate": null,
+        "reviews": {},
+        "cause": null,
+        "cost_usd": 0.5,
+        "tokens": null,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "factory": "sam",
+      "key": "PROJ-4",
+      "summary": "everything wrong",
+      "url": "https://example.atlassian.net/browse/PROJ-4",
+      "status": "In Progress",
+      "job": {
+        "format": 1,
+        "factory": "sam",
+        "updated": null,
+        "job": "004-nasty",
+        "repo": null,
+        "kind": null,
+        "stage": "build",
+        "round": null,
+        "round_limit": 3,
+        "risk": null,
+        "surfaces": [
+          "ui"
+        ],
+        "gate": null,
+        "reviews": {
+          "ux": "PASS"
+        },
+        "cause": null,
+        "cost_usd": null,
+        "tokens": null,
+        "started": null,
+        "ended": null,
+        "pr_url": null
+      }
+    },
+    {
+      "factory": "sam",
+      "key": "PROJ-5",
+      "summary": "good link, bad numbers",
+      "url": "https://example.atlassian.net/browse/PROJ-5",
+      "status": "In Progress",
+      "job": {
+        "format": 1,
+        "factory": "sam",
+        "updated": "2026-12-20T17:59:00Z",
+        "job": "005-edges",
+        "repo": null,
+        "kind": "code",
+        "stage": "build",
+        "round": null,
+        "round_limit": null,
+        "risk": "low",
+        "surfaces": [],
+        "gate": "FAIL",
+        "reviews": {
+          "code": "CHANGES",
+          "db": "PASS"
+        },
+        "cause": null,
+        "cost_usd": null,
+        "tokens": null,
+        "started": "2026-12-20T17:00:00Z",
+        "ended": "2026-12-20T17:30:00.123456+02:00",
+        "pr_url": "https://github.com/o/r/pull/5"
+      }
+    }
+  ],
+  "skipped": {
+    "unknown_format": 2,
+    "no_property": 2,
+    "invalid": 3
+  }
+}
