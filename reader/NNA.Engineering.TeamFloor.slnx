@@ -2,9 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/NNA.Engineering.TeamFloor.Domain/NNA.Engineering.TeamFloor.Domain.csproj" />
     <Project Path="src/NNA.Engineering.TeamFloor.Application/NNA.Engineering.TeamFloor.Application.csproj" />
+    <Project Path="src/NNA.Engineering.TeamFloor.Infrastructure/NNA.Engineering.TeamFloor.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NNA.Engineering.TeamFloor.Domain.Tests/NNA.Engineering.TeamFloor.Domain.Tests.csproj" />
     <Project Path="tests/NNA.Engineering.TeamFloor.Application.Tests/NNA.Engineering.TeamFloor.Application.Tests.csproj" />
+    <Project Path="tests/NNA.Engineering.TeamFloor.Infrastructure.Tests/NNA.Engineering.TeamFloor.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>
