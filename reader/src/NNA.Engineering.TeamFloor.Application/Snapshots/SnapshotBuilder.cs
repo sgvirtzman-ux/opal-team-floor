@@ -96,29 +96,9 @@ public sealed partial class SnapshotBuilder
                 job));
         }
 
-        jobs.Sort((a, b) =>
-        {
-            var byFactory = string.CompareOrdinal(a.Factory, b.Factory);
-            return byFactory != 0 ? byFactory : string.CompareOrdinal(a.Key, b.Key);
-        });
-
-        var factories = new SortedDictionary<string, FactoryStatus>(StringComparer.Ordinal);
-        foreach (var job in jobs)
-        {
-            factories.TryAdd(job.Factory, FactoryStatus.Unknown);
-        }
-
-        return new TeamSnapshot(
-            SnapshotFormat.Current,
-            SnapshotTime.Format(now),
-            ReaderError: null,
-            factories,
-            jobs,
-            new SkippedCounts(unknownFormat, noProperty, invalid));
+        // The snapshot orders the jobs and lists their factories itself.
+        return TeamSnapshot.Create(jobs, new SkippedCounts(unknownFormat, noProperty, invalid), now);
     }
-
-    /// <summary>A snapshot with no jobs: what the floor shows before Jira has ever been read.</summary>
-    public TeamSnapshot Empty(DateTimeOffset now) => Build([], string.Empty, now);
 
     // format 1, as a number: not true, not "1", not 2.
     private static bool IsKnownFormat(JsonElement property)
