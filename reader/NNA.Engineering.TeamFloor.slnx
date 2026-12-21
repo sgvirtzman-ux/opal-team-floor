@@ -10,5 +10,6 @@
     <Project Path="tests/NNA.Engineering.TeamFloor.Application.Tests/NNA.Engineering.TeamFloor.Application.Tests.csproj" />
     <Project Path="tests/NNA.Engineering.TeamFloor.Infrastructure.Tests/NNA.Engineering.TeamFloor.Infrastructure.Tests.csproj" />
     <Project Path="tests/NNA.Engineering.TeamFloor.Reader.Tests/NNA.Engineering.TeamFloor.Reader.Tests.csproj" />
+    <Project Path="tests/NNA.Engineering.TeamFloor.ArchitectureTests/NNA.Engineering.TeamFloor.ArchitectureTests.csproj" />
   </Folder>
 </Solution>
