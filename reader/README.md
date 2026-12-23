@@ -108,7 +108,8 @@ dotnet user-secrets set Doorbell:Key <any 16+ characters>
 ```
 
 Then rebuild the snapshot once, into the floor's folder, and look at it with the floor
-(`python3 -m http.server 8100 --directory web` from the repo root):
+(`python3 -m http.server 8100` from the repo root, then `/web/floor.html`; it goes dark once the
+snapshot is 3 minutes old):
 
 ```bash
 dotnet run -- --once --out ../../../web/snapshot.json

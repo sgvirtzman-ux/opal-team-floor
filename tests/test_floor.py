@@ -276,11 +276,11 @@ check("each accident is drawn, and each cause's shape is an icon", {c["accident"
       ({c["accident"] for c in al["causes"]} - accidents, {c["icon"] for c in al["causes"]} - icons))
 alarm_code = stripped["floor/render.js"] + stripped["floor/props.js"]
 knows = sorted(name for name, text in stripped.items() if "needs-decision" in text)
-check("a spec held for a decision has no alarm, siren, art or sound of its own: only the tables, the data, the state, the demo and the news know the stage",
-      knows == ["floor/data.js", "floor/demo.js", "floor/news.js", "floor/state.js", "floor/tables.js"], knows)
+check("a spec held for a decision has no alarm, siren, art or sound of its own: only the tables, the data (the team's too), the state, the demo and the news know the stage",
+      knows == ["floor/data.js", "floor/demo.js", "floor/news.js", "floor/state.js", "floor/tables.js", "floor/team.js"], knows)
 knows = sorted(name for name, text in stripped.items() if re.search(r"""["']parked["']|\.parked\b""", text))
-check("a parked job has no alarm, siren, art or sound of its own: only the tables, the data, the state, the paths, the demo and the news know the stage",
-      knows == ["floor/data.js", "floor/demo.js", "floor/motion.js", "floor/news.js", "floor/state.js", "floor/tables.js"], knows)
+check("a parked job has no alarm, siren, art or sound of its own: only the tables, the data (the team's too), the state, the paths, the demo and the news know the stage",
+      knows == ["floor/data.js", "floor/demo.js", "floor/motion.js", "floor/news.js", "floor/state.js", "floor/tables.js", "floor/team.js"], knows)
 check("the hand-off pad has no siren lamp, and its beacon is never magenta",
       "'handoff'" not in re.search(r"function sirenSpot\(.*?\n  \}", sources["floor/scene.js"], re.S).group(0).replace("Hand-off", "")
       and re.search(r"if \(F\.handoff\) \{.*?mix\(C\.amber, C\.cyan", stripped["floor/render.js"], re.S) is not None)
@@ -471,6 +471,9 @@ check("README.md names the Opal commit the floor was last synced to", fork is no
 check("the contract was pinned from that commit, and says so",
       fork is not None and (CONTRACT["opal_commit"] or "").startswith(fork.group(1)), (fork and fork.group(1), CONTRACT["opal_commit"]))
 
+check("no message tells a viewer to run Opal's dashboard", not found(r"bin/dashboard"), found(r"bin/dashboard"))
+check("README.md tells of the sample snapshot", "?source=fixture" in readme)
+
 # ---- The board link ---------------------------------------------------------------
 # The team floor has no board, so it links to none: Opal's Board button and Open in board are gone.
 check("nothing links to a board that isn't here", not found(r"dashboard\.html") and 'id="board-link"' not in page and 'id="panel-board"' not in page,
@@ -496,7 +499,8 @@ check("shortTokens rounds in integers: no toFixed or round",
       not re.search(r"toFixed|round\(", spend_fns["shortTokens"][1] or ""), spend_fns["shortTokens"][1])
 hud_src = stripped["floor/hud.js"]
 check("the floor page writes a job's and the total's cost with OW.data.spend, never money(",
-      "money(" not in hud_src and hud_src.count("OW.data.spend(") == 4, hud_src.count("OW.data.spend("))
+      "money(" not in hud_src and hud_src.count("OW.data.spend(") == 1 and hud_src.count("spent(") == 5 and "toFixed" not in hud_src,
+      (hud_src.count("OW.data.spend("), hud_src.count("spent(")))
 goods_src = stripped["floor/goods.js"]
 check("goods.js keeps no clock of its own: no performance, Date or document",
       not re.search(r"\b(performance|Date|document)\b", goods_src), re.findall(r"\b(performance|Date|document)\b", goods_src))
@@ -510,7 +514,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm')
 const dir = process.argv[2]
 const quiet = []
 console.warn = (...a) => quiet.push(a.join(' '))
-for (const f of ['tables', 'data', 'state', 'motion', 'alarm', 'quality', 'prefs', 'news', 'audio', 'demo', 'art', 'goods', 'cast', 'camera', 'scene']) vm.runInThisContext(fs.readFileSync(path.join(dir, f + '.js'), 'utf8'), { filename: f + '.js' })
+for (const f of ['tables', 'data', 'team', 'state', 'motion', 'alarm', 'quality', 'prefs', 'news', 'audio', 'demo', 'art', 'goods', 'cast', 'camera', 'scene']) vm.runInThisContext(fs.readFileSync(path.join(dir, f + '.js'), 'utf8'), { filename: f + '.js' })
 const OW = globalThis.OpalWorks, T = OW.tables
 const check = (name, cond, detail) => console.log((cond ? 'PASS ' : 'FAIL ') + name + (!cond && detail !== undefined ? '  [' + JSON.stringify(detail) + ']' : ''))
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -1353,6 +1357,92 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
   check('a browser that refuses to make sound is survived, and says it has none', au.unlock() === false && au.play('stamp') === false && au.state().available === false)
   check('a browser with no WebAudio at all too', AU.create({}).state().available === false && (() => { const x = AU.create({}); x.set(true); return x.unlock() === false && x.play('stamp') === false })())
   check('every sound\'s length is its last note\'s end', AU.length(SD.sounds.jingle) === 1330 && Object.values(SD.sounds).every((v) => AU.length(v) > 0 && AU.length(v) <= 1500))
+  }
+
+  // ---- The team snapshot: every factory on one floor ------------------------------------
+  {
+  const fixture = JSON.parse(fs.readFileSync(path.join(dir, '../../fixtures/team-snapshot.json'), 'utf8'))
+  const iso = (ms) => new Date(ms).toISOString()
+  const entry = (factory, key, id, stage, extra = {}, top = {}) => ({ factory, key, summary: 'S ' + key, url: 'https://x.atlassian.net/browse/' + key, status: 'In Progress',
+    job: { format: 1, factory, updated: iso(NOW), job: id, repo: 'web', kind: 'code', stage, round: 1, round_limit: 3, risk: 'low', surfaces: [], gate: null, reviews: {}, cause: null,
+      cost_usd: 1.5, tokens: null, started: iso(NOW - 3600000), ended: null, pr_url: null, ...extra }, ...top })
+  const snap = (jobs, extra = {}) => ({ format: 1, generated_at: iso(NOW), reader_error: null,
+    factories: Object.fromEntries(jobs.map((j) => [j.factory, { last_seen: null, online: null, color: null }])), jobs, skipped: { unknown_format: 0, no_property: 0, invalid: 0 }, ...extra })
+  const team = (raw, opts = {}) => {
+    const io = { raw, served: NOW, age: 5000, fail: null, clock: NOW }
+    io.store = OW.team.createStore({ now: () => io.clock, isColor: (c) => /^#[0-9a-f]{6}$/.test(c), ...opts,
+      read: async () => { if (io.fail) throw io.fail; return { text: typeof io.raw === 'string' ? io.raw : JSON.stringify(io.raw), served: io.served, written: io.served - io.age } } })
+    return io
+  }
+
+  const stagesNow = T.stages.map((s) => s.stage)
+  const names = ['alex', 'sam', 'kim']
+  let io = team(snap(names.flatMap((f, n) => stagesNow.map((s, i) => entry(f, `P${n}X-${i + 1}`, `001-${s}`, s)))))
+  let r = await io.store.poll(), w = OW.state.place(r.snapshot, null)
+  const home = Object.fromEntries(T.stages.map((s) => [s.stage, s.district]))
+  check('team: three factories, a job at every stage: each on the floor once, at its stage\'s district', r.ok && w.products.length === names.length * stagesNow.length
+    && new Set(w.products.map((p) => p.id)).size === w.products.length && w.products.every((p) => p.district === home[r.snapshot.byId.get(p.id).stage]), r.error || w.products.length)
+  check('team: each job carries its own factory\'s tag and color, and no two factories share one', r.snapshot.jobs.every((v) => v.repo === v.id.split('/')[0] && v.factory === v.repo && v.repoColor === r.snapshot.factories.get(v.factory))
+    && new Set(r.snapshot.factories.values()).size === 3)
+  check('team: a dock for each factory, in its color', same(w.docks.map((d) => [d.repo, d.color]), [...r.snapshot.factories]), w.docks)
+  check('team: bays grow with the jobs at work across all the factories, up to the ceiling', r.snapshot.running > T.team.maxBays && r.snapshot.config.concurrency === T.team.maxBays)
+  const five = await team(snap([1, 2, 3, 4, 5].map((i) => entry(i % 2 ? 'alex' : 'sam', 'P-' + i, `00${i}-b`, 'build')))).store.poll()
+  check('team: five at work is five bays, none on the rack; a quiet team keeps its three', five.snapshot.config.concurrency === 5 && OW.state.place(five.snapshot, null).racks.length === 0
+    && (await team(snap([])).store.poll()).snapshot.config.concurrency === 3)
+
+  io = team(snap([entry('alex', 'P-1', '001-a', 'build'), entry('sam', 'P-2', '001-a', 'review', { gate: 'PASS', reviews: { code: 'pending', ux: 'pending' } })]))
+  r = await io.store.poll()
+  check('team: two factories with the same job id are two jobs, each numbered by its ticket', same(r.snapshot.jobs.map((v) => [v.id, v.num]), [['alex/001-a', 'P-1'], ['sam/001-a', 'P-2']]))
+  io.raw = snap([entry('alex', 'P-1', '001-a', 'build'), entry('sam', 'P-2', '001-a', 'needs-human', { gate: 'PASS', round: 3, reviews: { code: 'CHANGES', ux: 'PASS' }, cause: 'rounds-exhausted', pr_url: 'https://github.com/o/r/pull/12' })])
+  r = await io.store.poll()
+  const stuck = r.snapshot.byId.get('sam/001-a')
+  check('team: a change on one is only its own', r.events.length > 0 && r.events.every((e) => e.job === 'sam/001-a') && r.events.some((e) => e.type === 'move' && e.to === 'needs-human'), r.events)
+  check('team: the cause comes from the property, and the hint names whose it is', stuck.cause.kind === 'rounds-exhausted' && stuck.cause.text === 'review rounds exhausted' && same(stuck.hint, ['sam: merge PR #12 to approve, or give feedback'])
+    && OW.news.words({ type: 'move', job: stuck.id, from: 'review', to: 'needs-human' }, stuck) === 'P-2 needs a human: review rounds exhausted', stuck)
+  check('team: its links are the ticket and the PR; its verdicts are the current round\'s', same(stuck.links, [{ text: 'P-2', url: 'https://x.atlassian.net/browse/P-2' }, { text: 'PR #12', url: 'https://github.com/o/r/pull/12' }])
+    && same(stuck.verdicts, { round: 3, gate: 'PASS', reviews: { code: 'CHANGES', ux: 'PASS' } }) && stuck.rounds === null, stuck)
+  r = await team(snap([entry('a', 'P-1', '001-a', 'needs-human', { cause: 'constructor', cost_usd: null }, { url: 'javascript:alert(1)' }), entry('a', 'P-2', '002-a', 'parked'), entry('a', 'P-3', '003-a', 'warp')])).store.poll()
+  const odd = r.snapshot.jobs
+  check('team: an unknown cause is unknown, a link that isn\'t http(s) isn\'t one, and a cost nobody reported isn\'t $0.00', odd[0].cause.kind === 'unknown' && odd[0].cause.text === null && odd[0].links[0].url === null && odd[0].cost === null && r.snapshot.cost === 3)
+  check('team: a parked job says who can resume it; an unknown stage is a problem that names the ticket and the factory', odd[1].flag === 'parked' && odd[1].hint[0].startsWith('a: ') && same(r.snapshot.problems, ['P-3 (a) has unknown stage "warp"']), r.snapshot.problems)
+  check('team: entries that aren\'t whole are left out, and stop nothing', (await team(snap([entry('a', 'P-1', '001-a', 'build')], { jobs: [null, {}, 5, entry('a', 'P-1', '001-a', 'build'), { ...entry('b', 'P-2', '002-b', 'build'), job: null }] })).store.poll()).snapshot.jobs.length === 1)
+
+  // The outages: the reader stopped, the reader can't read Jira, one factory offline.
+  io = team(snap([entry('alex', 'P-1', '001-a', 'build')]))
+  io.age = T.team.staleMs + 1000
+  r = await io.store.poll()
+  check('team: a snapshot over three minutes old is a power cut that says since when, and still shows what was last seen', !r.ok && /^No word from the team reader since \S/.test(r.error) && r.snapshot.jobs.length === 1 && r.title !== null, r)
+  io.age = 5000
+  r = await io.store.poll()
+  check('team: a fresh one brings it back, as a first look: nothing replayed', r.ok && r.first && r.events.length === 0)
+  io.clock = NOW - 86400000
+  r = await io.store.poll()
+  check('team: age is by the server\'s clock, not this screen\'s, and so is the time a job has taken', r.ok && OW.data.elapsed(r.snapshot.jobs[0], io.store.now()) === '1h00m', [r.error, io.store.now() - NOW])
+  io.served = NaN; io.clock = NOW + T.team.staleMs * 2
+  check('team: with neither header, generated_at and this screen\'s clock tell the age', !(await io.store.poll()).ok)
+  io.served = NOW; io.clock = NOW
+  io.raw = snap([entry('alex', 'P-1', '001-a', 'build')], { reader_error: { at: iso(NOW - 600000), kind: 'rate limited' } })
+  r = await io.store.poll()
+  check('team: reader_error is a note, not an outage', r.ok && /^The team reader can't read Jira: rate limited since \S/.test(r.snapshot.note), r.snapshot.note)
+  io.raw = { ...io.raw, format: 2 }
+  r = await io.store.poll()
+  check('team: a format this page doesn\'t know says to reload it, over what was last seen', !r.ok && r.error.startsWith('Reload this page') && r.snapshot.jobs.length === 1, r.error)
+  io.raw = '{"format": 1, '
+  check('team: a snapshot that isn\'t JSON is an outage', !(await io.store.poll()).ok)
+  io.fail = Object.assign(new Error('x'), { status: 404 })
+  check('team: none there yet says so', /hasn't written one yet/.test((await io.store.poll()).error))
+  r = await team(snap([entry('alex', 'P-1', '001-a', 'build'), entry('sam', 'P-2', '001-a', 'build')], { factories: { alex: { online: false, last_seen: iso(NOW - 600000), color: '#123456' }, sam: { online: true, color: 'url(x)' } } })).store.poll()
+  check('team: an offline factory marks its own jobs only, and the power stays on', r.ok && /^alex offline since \S/.test(r.snapshot.jobs[0].offline) && r.snapshot.jobs[1].offline === null, r.snapshot.jobs)
+  check('team: a factory\'s own color is used when it is a color', r.snapshot.jobs[0].repoColor === '#123456' && T.repoColors.includes(r.snapshot.jobs[1].repoColor))
+  const crowd = Object.fromEntries('abcdefghij'.split('').map((n) => [n, {}]))
+  const all = OW.team.factoryColors(crowd, () => false)
+  check('team: past the palette and the docks, factories still get a color, and boats a plain dock', all.size === 10 && new Set([...all.values()].slice(0, 8)).size === 8
+    && OW.state.place((await team(snap(Object.keys(crowd).map((n, i) => entry(n, 'P-' + i, '001-a', 'merging')))).store.poll()).snapshot, null).docks.every((d) => d.repo === null))
+
+  io = team(fixture, { still: true })
+  io.age = 1e12
+  r = await io.store.poll()
+  check('team: the sample snapshot loads whole, however old its file is, with its clock at the moment it was made', r.ok && r.snapshot.jobs.length === fixture.jobs.length && io.store.now() === Date.parse(fixture.generated_at), r.error)
   }
 })().catch((err) => { console.log('FAIL the logic checks ran to the end  [' + JSON.stringify(String(err && err.stack || err)) + ']') })
 """

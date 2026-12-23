@@ -186,7 +186,15 @@
       "approve>needs-human": ["approve", "merging", "hub", "needs-human"]
     },
 
-    "product": { "spacing": 2.3, "compactScale": 0.55, "rackScale": 0.55, "rackSpacing": 1.5, "rackPlain": 0.47, "slowRisk": "high", "slowBy": 1.35 },
+    "product": { "spacing": 2.3, "compactScale": 0.55, "rackScale": 0.55, "rackSpacing": 1.5, "rackPlain": 0.47, "offlineAlpha": 0.35, "slowRisk": "high", "slowBy": 1.35 },
+
+    "team": {
+      "pollMs": 10000,
+      "staleMs": 180000,
+      "minBays": 3,
+      "maxBays": 8,
+      "doneCompactDays": 3
+    },
 
     "timing": {
       "pollMs": 2000,

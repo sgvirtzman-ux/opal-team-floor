@@ -859,7 +859,7 @@
       const draw = () => {
         if (s.carried && s.carried.cart !== undefined) { if (s.carried.cart > 0) P.cart(pen, s.x, s.y, s.lift, s.alpha * s.carried.cart, inc ? ALARM.sirenBeacon(now - inc.t0) : 0.4) } else if (s.carried) P.trolley(pen, s.x, s.y, s.carried.top, s.z + (G.height(s.view, s.target.raw) * s.scale * PRODUCT) / UP, s.carried.ground ? null : mix(C.lifted, C.blue, 0.4))
         ctx.save()
-        ctx.globalAlpha = s.alpha
+        ctx.globalAlpha = s.alpha * (s.view.offline ? T.product.offlineAlpha : 1)
         ctx.translate(at.x, at.y)
         ctx.scale(k, k)
         if (stuck) ctx.rotate(0.1 * stuck * Math.sin(((now - inc.t0) / 1000) * 1.5 * Math.PI * 2))
@@ -1203,7 +1203,7 @@
         const level = (slow + (ALARM.sirenBeacon(now - t0) - slow) * loud) * (0.3 + 0.7 * juice.run)
         list.push({ depth: F.alarm.beacon.x + F.alarm.beacon.y, draw: () => P.beacon(pen, F.alarm.beacon, C.magenta, level) })
         if (waiting.length) {
-          list.push({ depth: F.alarm.panel.x + F.alarm.panel.y + 0.2, draw: () => P.panel(pen, F.alarm.panel, waiting.slice(0, 2).map((id) => snapshot.byId.get(id).num).join(' '), Math.max(0, waiting.length - 2)) })
+          list.push({ depth: F.alarm.panel.x + F.alarm.panel.y + 0.2, draw: () => P.panel(pen, F.alarm.panel, waiting.map((id) => snapshot.byId.get(id).num)) })
           // A faint haze over the pad, and a steady lamp at each slot with a job on it.
           list.push({ depth: F.alarm.pad.x + F.alarm.pad.y - 3, draw: () => pen.glow(F.alarm.pad.x, F.alarm.pad.y, geo.districts.get('alarm').lift + 0.5, 4.6, C.magenta, 0.09 * lightOf('alarm')) })
           for (const id of waiting) {

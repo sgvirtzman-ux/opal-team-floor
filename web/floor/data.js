@@ -157,7 +157,7 @@
 
   // Where a parked job stopped and why (job.json `parked`); null for any other job.
   function parkedFrom(job, stage) {
-    if (stage !== 'parked') return null
+    if (stage !== 'parked' || job.parked === undefined) return null // the team snapshot doesn't say
     const p = job.parked && typeof job.parked === 'object' ? job.parked : {}
     if (LIVE.has(p.stage)) return { stage: p.stage, reason: String(p.reason) }
     warn('a parked job with no stage to resume from', job.id)
@@ -515,7 +515,7 @@
   }
 
   OW.data = {
-    createStore, diff, normalize, readConfig, defaultConfig, hashColor, repoColor,
+    createStore, diff, normalize, verdictsFromJob, webUrl, readConfig, defaultConfig, hashColor, repoColor,
     verdictOf, header, section, escalationCause, elapsed, firstLine, shortTokens, spend,
     SHORT, STAGES, DONE, LIVE, CAUSES,
   }

@@ -460,6 +460,16 @@
     g.strokeText(view.num, 0, below)
     g.fillStyle = view.stage === 'needs-human' || !view.known ? C.magenta : view.stage === 'rejected' ? C.muted : C.text
     g.fillText(view.num, 0, below)
+    let under = below + px + 3
+    if (view.factory) {
+      // Whose job it is, in the color of its pennant.
+      const small = clamp(9 * k, 7, 11)
+      g.font = `600 ${small}px ${MONO}`
+      g.strokeText(view.factory, 0, under - 1)
+      g.fillStyle = view.repoColor
+      g.fillText(view.factory, 0, under - 1)
+      under += small + 2
+    }
     // A finished job's verdicts are in the list and its panel; on the shelf it is a number under glass.
     const seals = view.done ? [] : sealsOf(view)
     if (seals.length) {
@@ -468,7 +478,7 @@
       const x0 = -((seals.length - 1) * gap) / 2
       seals.forEach((e, i) => {
         const fresh = o.sealPop && o.sealPop.name === e.name ? A.pop(o.sealPop.t) : 1
-        g.save(); g.translate(x0 + i * gap, below + px + 3 + s / 2); g.scale(fresh, fresh)
+        g.save(); g.translate(x0 + i * gap, under + s / 2); g.scale(fresh, fresh)
         seal(g, e.verdict, e.advisory, s, e.verdict === 'pending' && (e.name === 'gate' ? view.stage === 'gate' : view.stage === 'review'))
         g.restore()
       })
