@@ -20,9 +20,10 @@ What it is not:
   Both are in `reader/` for now: the C# reader (`reader/src/`) is the one going forward, and the
   Python reader (`reader/teamfloor/`) stays as the reference until it is retired. Both are written
   and tested against a fake Jira. It has not yet run in Azure or against
-  a real Jira: it needs the infrastructure
-  ([#4](https://github.com/sgvirtzman-ux/opal-team-floor/issues/4)) and factories that report
-  their state ([opal#171](https://github.com/sgvirtzman-ux/opal/issues/171)).
+  a real Jira: it needs factories that report their state
+  ([opal#171](https://github.com/sgvirtzman-ux/opal/issues/171)).
+- **The infrastructure** ([#4](https://github.com/sgvirtzman-ux/opal-team-floor/issues/4)) is written
+  and compiles, but has not been deployed yet. See [infra/README.md](infra/README.md).
 
 ## Layout
 
@@ -30,7 +31,7 @@ What it is not:
 web/                 the floor: floor.html, floor/*.js, assets/ (forked from Opal's factory/)
 reader/              the reader, which turns Jira into snapshot.json: the C# solution (src/, see reader/README.md)
                      and the Python reference (teamfloor/, function_app.py)
-infra/               Bicep for storage, the reader's App Service app and Key Vault (#4)
+infra/               Bicep for storage, the reader's App Service app and Key Vault, and deploy.py (see infra/README.md)
 fixtures/            sample data; team-snapshot.json is the team snapshot, format 1 (#1, §5)
 tests/               test_floor.py and the Opal contract it checks against; test_reader.py and its fake Jira
 tools/               opal-contract.py, which pins that contract from an Opal checkout
@@ -153,10 +154,16 @@ JIRA_SITE=... JIRA_EMAIL=... JIRA_TOKEN=... JIRA_PROJECTS=PROJ JIRA_STAGE_FIELD=
   python3 -m teamfloor --out ../web/snapshot.json
 ```
 
+## Deploying it
+
+[infra/README.md](infra/README.md): one `az deployment group create`, then `infra/deploy.py` for the reader
+and the pages. It also has the Jira admin's list, how to rotate the link, and the rough cost.
+
 ## Tests
 
 ```bash
 python3 tests/test_floor.py
+python3 tests/test_infra.py
 python3 -m unittest discover -s tests -p "test_reader.py"
 cd reader && dotnet test
 ```

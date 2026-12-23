@@ -82,6 +82,7 @@ try:
     status, body = get(base + "floor.html")
     check("a static server serves floor.html", status == 200, status)
     check("its title is Opal Works", b"<title>Opal Works</title>" in body and b"<title>Opal</title>" not in body)
+    check("it asks not to be indexed, and sends no referrer", b'<meta name="robots" content="noindex, nofollow">' in body and b'<meta name="referrer" content="no-referrer">' in body)
     missing = [s for s in scripts if get(base + s)[0] != 200]
     check("every script the page loads is served", scripts and not missing, missing or "no scripts found")
 finally:

@@ -6,6 +6,19 @@ namespace NNA.Engineering.TeamFloor.Infrastructure.Options;
 
 // Each failure names the setting, never its value: a value might be the token.
 
+internal static class KeyVaultReference
+{
+    /// <summary>
+    /// Whether a secret is still the reference to it. When App Service can't resolve one, it hands the app the
+    /// reference's own text, which would pass for a token, or for a doorbell key that anyone could guess.
+    /// </summary>
+    public static bool IsUnresolved(string value)
+        => value.TrimStart().StartsWith("@Microsoft.KeyVault(", StringComparison.OrdinalIgnoreCase);
+
+    public static string Failure(string setting)
+        => $"{setting} is a Key Vault reference that App Service couldn't resolve (check that the secret exists and the app may read it)";
+}
+
 internal sealed partial class JiraOptionsValidator : IValidateOptions<JiraOptions>
 {
     [GeneratedRegex(@"^(https://[A-Za-z0-9.-]+(:[0-9]+)?|http://(127\.0\.0\.1|localhost)(:[0-9]+)?)\z", RegexOptions.CultureInvariant)]
@@ -40,6 +53,10 @@ internal sealed partial class JiraOptionsValidator : IValidateOptions<JiraOption
         if (string.IsNullOrWhiteSpace(options.Token))
         {
             failures.Add("Jira:Token is not set");
+        }
+        else if (KeyVaultReference.IsUnresolved(options.Token))
+        {
+            failures.Add(KeyVaultReference.Failure("Jira:Token"));
         }
 
         if (options.Projects.Count == 0 || options.Projects.Any(p => !ProjectKeyPattern().IsMatch(p)))
@@ -96,6 +113,10 @@ internal sealed class DoorbellOptionsValidator : IValidateOptions<DoorbellOption
         if (string.IsNullOrWhiteSpace(options.Key))
         {
             failures.Add("Doorbell:Key is not set");
+        }
+        else if (KeyVaultReference.IsUnresolved(options.Key))
+        {
+            failures.Add(KeyVaultReference.Failure("Doorbell:Key"));
         }
         else if (options.Key.Length < MinimumKeyLength)
         {
