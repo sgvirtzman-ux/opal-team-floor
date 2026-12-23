@@ -17,3 +17,8 @@ TestResults/
 
 # A snapshot from a local run holds real ticket titles.
 web/snapshot.json
+
+# The deployment's own settings, and what infra/deploy.py builds.
+infra/*.bicepparam
+!infra/main.example.bicepparam
+infra/out/

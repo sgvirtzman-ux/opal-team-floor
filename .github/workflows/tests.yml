@@ -38,3 +38,8 @@ jobs:
         run: |
           python3 tests/test_floor.py | tee floor.out
           if grep -q '^SKIP' floor.out; then echo "logic checks were skipped: node missing?"; exit 1; fi
+      - name: Infrastructure tests
+        run: |
+          az bicep install
+          BICEP="$HOME/.azure/bin/bicep" python3 tests/test_infra.py | tee infra.out
+          if grep -q '^SKIP' infra.out; then echo "template checks were skipped: bicep missing?"; exit 1; fi

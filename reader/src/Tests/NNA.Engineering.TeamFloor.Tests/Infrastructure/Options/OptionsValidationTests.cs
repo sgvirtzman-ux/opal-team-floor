@@ -39,6 +39,8 @@ public sealed class OptionsValidationTests
         { "Doorbell:DelaySeconds", "60" },
         { "Doorbell:Key", "" },
         { "Doorbell:Key", "short" },
+        { "Jira:Token", "@Microsoft.KeyVault(VaultName=v;SecretName=jira-token)" },
+        { "Doorbell:Key", "@Microsoft.KeyVault(VaultName=v;SecretName=doorbell-key)" },
         { "Blob:AccountUrl", "" },
         { "Blob:AccountUrl", "http://acct.blob.core.windows.net" },
         { "Blob:Prefix", "/" },
