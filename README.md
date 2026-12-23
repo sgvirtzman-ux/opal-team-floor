@@ -38,8 +38,9 @@ tools/               opal-contract.py, which pins that contract from an Opal che
 
 ## Forked from
 
-Forked from Opal at commit `c32c7f898e3c45829878efd5b5958fc970e7fdad`: `factory/floor.html`,
-`factory/floor/` and `factory/assets/`, copied unchanged into `web/`.
+Forked from Opal's `factory/floor.html`, `factory/floor/` and `factory/assets/` at commit
+`c32c7f898e3c45829878efd5b5958fc970e7fdad`, and last synced to
+`d9b9b5f0ebbd4408cd633f41731b6d0d7a98ea30` (the `parked` stage).
 
 Some of the floor's tests check it against other parts of Opal: the stages and transitions in
 `factory/bin/job`, the board's columns, chip labels, repo colors, color tokens and cost functions in

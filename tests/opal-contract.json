@@ -1,17 +1,20 @@
 {
-  "opal_commit": "c32c7f898e3c45829878efd5b5958fc970e7fdad",
+  "opal_commit": "d9b9b5f0ebbd4408cd633f41731b6d0d7a98ea30",
   "transitions": {
     "approve": [
       "merging",
-      "needs-human"
+      "needs-human",
+      "parked"
     ],
     "build": [
       "gate",
-      "needs-human"
+      "needs-human",
+      "parked"
     ],
     "gate": [
       "build",
       "needs-human",
+      "parked",
       "review"
     ],
     "handoff": [
@@ -21,12 +24,14 @@
     ],
     "intake": [
       "needs-info",
+      "parked",
       "rejected",
       "spec"
     ],
     "merging": [
       "handoff",
-      "needs-human"
+      "needs-human",
+      "parked"
     ],
     "needs-decision": [
       "build",
@@ -41,14 +46,26 @@
       "intake",
       "rejected"
     ],
+    "parked": [
+      "approve",
+      "build",
+      "gate",
+      "intake",
+      "merging",
+      "rejected",
+      "review",
+      "spec"
+    ],
     "review": [
       "approve",
       "build",
-      "needs-human"
+      "needs-human",
+      "parked"
     ],
     "spec": [
       "build",
-      "needs-decision"
+      "needs-decision",
+      "parked"
     ]
   },
   "terminal": [
@@ -69,6 +86,7 @@
       "needs-decision": "Needs human",
       "needs-human": "Needs human",
       "needs-info": "Intake",
+      "parked": "Needs human",
       "rejected": "Done",
       "review": "Review",
       "spec": "Spec"
