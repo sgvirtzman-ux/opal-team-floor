@@ -14,8 +14,8 @@ What it is not:
 
 ## Status
 
-- **The floor** is forked and runs on its own (demo mode). It doesn't read team data yet; that is
-  [#5](https://github.com/sgvirtzman-ux/opal-team-floor/issues/5).
+- **The floor** reads the team snapshot and shows every factory
+  ([#5](https://github.com/sgvirtzman-ux/opal-team-floor/issues/5)). It has run on sample data only.
 - **The reader** is being ported from Python to C# ([#10](https://github.com/sgvirtzman-ux/opal-team-floor/issues/10)).
   Both are in `reader/` for now: the C# reader (`reader/src/`) is the one going forward, and the
   Python reader (`reader/teamfloor/`) stays as the reference until it is retired. Both are written
@@ -38,8 +38,9 @@ tools/               opal-contract.py, which pins that contract from an Opal che
 
 ## Forked from
 
-Forked from Opal at commit `c32c7f898e3c45829878efd5b5958fc970e7fdad`: `factory/floor.html`,
-`factory/floor/` and `factory/assets/`, copied unchanged into `web/`.
+Forked from Opal's `factory/floor.html`, `factory/floor/` and `factory/assets/` at commit
+`c32c7f898e3c45829878efd5b5958fc970e7fdad`, and last synced to
+`d9b9b5f0ebbd4408cd633f41731b6d0d7a98ea30` (the `parked` stage).
 
 Some of the floor's tests check it against other parts of Opal: the stages and transitions in
 `factory/bin/job`, the board's columns, chip labels, repo colors, color tokens and cost functions in
@@ -64,20 +65,39 @@ Changes come across by hand, when they're wanted, never automatically.
 
 ## Running it locally
 
-Any static server will do. With Python:
+Any static server will do. From the repo's root, with Python:
 
 ```bash
-python3 -m http.server 8100 --directory web
+python3 -m http.server 8100
 ```
 
-Then open <http://127.0.0.1:8100/floor.html?demo=1>: the scripted demo, which needs no data. Without
-`?demo=1` the page looks for Opal's `jobs/` folder and, finding none, says so. Reading the team
-snapshot (`fixtures/team-snapshot.json`) arrives with #5.
+Then open one of these:
+
+- <http://127.0.0.1:8100/web/floor.html?source=fixture>: the sample team snapshot
+  (`fixtures/team-snapshot.json`), with no Azure and no Jira. Its clock stands still at the moment
+  the sample was made, so it is never stale.
+- <http://127.0.0.1:8100/web/floor.html?demo=1>: the scripted demo, which needs no data.
+- <http://127.0.0.1:8100/web/floor.html>: the real thing. It reads `web/snapshot.json`, which the
+  reader writes ([below](#the-reader)), every 10 seconds.
+
+### What the floor shows
+
+- **A job's number is its Jira key,** and its tag, pennant and dock are its factory's. Hints name
+  the factory whose person has to act.
+- **Bays** follow the jobs at work across every factory, from 3 to 8. Past that, jobs wait on the
+  rack. The harbor has room for four factories' docks; with more, the docks are plain.
+- **The power goes out** when the snapshot is more than 3 minutes old by the server's clock (the
+  response's `Date` less its `Last-Modified`): the reader has stopped. So a snapshot written once
+  with `--once` goes dark after 3 minutes, still showing what it last saw.
+- **A small note** says so when the reader can't read Jira (`reader_error`). The power stays on.
+- **A factory marked `online: false`** has its own jobs dimmed. Nothing writes that until
+  [#6](https://github.com/sgvirtzman-ux/opal-team-floor/issues/6).
 
 The URL sets how the page opens, as in Opal:
 
 | Parameter | What it does |
 | --- | --- |
+| `?source=fixture` | The sample snapshot instead of the real one, with a SAMPLE tag. Needs the repo's root served, not `web/`. |
 | `?demo=1` | A scripted demo instead of real jobs, with a DEMO tag. `&seed=<n>` repeats a run, `&speed=<x>` runs it faster, `&at=<seconds>` starts it there, `&freeze=<seconds>` holds one moment still. |
 | `?kiosk=1` | A wall display: no status line, links or menu, the camera in Tour, the pointer and controls hidden after three idle seconds, fullscreen on the first click. |
 | `?camera=overview\|tour\|follow` | The camera to start with. |

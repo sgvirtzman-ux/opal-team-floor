@@ -82,13 +82,16 @@
   // "003 needs a human: review rounds exhausted", "007 ready for PR".
   const plain = (view) => `${view.num} ${waiting(view)}`
 
-  // Workspace mode: the job's repo, in the color the board gives it.
+  // The job's factory on the team floor, or its repo in the demo, in its color.
   function repoTag(view) {
     if (!view.repo) return null
     const tag = el('span', { class: 'repo', text: view.repo })
     tag.style.setProperty('--repo', view.repoColor)
     return tag
   }
+
+  // What a job cost; the team's factories may not say.
+  const spent = (v) => (v.cost === null ? 'no cost reported' : OW.data.spend(v.cost, v.tokens))
 
   function links(view) {
     return view.links.map((l) => (l.url
@@ -142,7 +145,7 @@
   const typing = (t) => t.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t.tagName || '')
     || (t.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(t.type))
 
-  function create({ demo, alerts: alertsAt = 'open', free = false, held = () => false, onOpen, onClose, onHover, onCamera, onZoom = () => {}, onPan = () => {}, onSound, onSetting }) {
+  function create({ demo, sample = false, alerts: alertsAt = 'open', free = false, held = () => false, onOpen, onClose, onHover, onCamera, onZoom = () => {}, onPan = () => {}, onSound, onSetting }) {
     let trayOpen = false
     let folded = alertsAt === 'collapsed' // the tiles under "n jobs need a human" are folded away
     let trayOf = null // the district the list is narrowed to: { id, name }, or null for every job
@@ -167,11 +170,18 @@
       if (changed(node, problems)) fill(node, ...problems.map((p) => el('div', { class: 'banner', text: p })))
     }
 
+    // The team reader's own trouble, said quietly: the power stays on. null when there is none.
+    function note(text) {
+      const node = $('note')
+      node.hidden = !text
+      if (changed(node, text || '')) node.textContent = text || ''
+    }
+
     // The factory can't be read (why, and whether it ever was), or it can again (null).
-    function outage(text, seen) {
+    function outage(text, seen, title = null) {
       $('outage').hidden = text === null
       if (text === null) return
-      $('outage-title').textContent = seen ? 'Connection lost' : 'Can\u2019t read the factory'
+      $('outage-title').textContent = title || (seen ? 'Connection lost' : 'Can\u2019t read the factory')
       $('outage-text').textContent = seen ? `${text}. Showing the factory as last seen.` : text
     }
 
@@ -224,7 +234,7 @@
     function plate(view, snapshot) {
       const node = $('plate')
       const shown = view
-        ? [view.id, view.title, view.stage, view.round, view.roundLimit, view.cost, view.tokens, view.risk, view.live, waiting(view), view.repo, view.hint]
+        ? [view.id, view.title, view.stage, view.round, view.roundLimit, view.cost, view.tokens, view.risk, view.live, waiting(view), view.repo, view.hint, view.offline]
         : [snapshot.jobs.length, snapshot.running, snapshot.cost, snapshot.tokens, snapshot.hidden]
       if (!changed(node, shown)) return
       node.classList.toggle('human', Boolean(view && view.stage === 'needs-human'))
@@ -235,7 +245,7 @@
         const n = snapshot.jobs.length
         fill($('plate-kicker'), 'Opal Works')
         $('plate-title').textContent = n ? `${n} job${n === 1 ? '' : 's'} on the factory floor` : 'No jobs on the factory floor'
-        $('plate-sub').textContent = `${snapshot.running} running · ${OW.data.spend(snapshot.cost, snapshot.tokens)} API-equivalent`
+        $('plate-sub').textContent = `${snapshot.running} running · ${snapshot.cost === null ? spent(snapshot) : `${spent(snapshot)} API-equivalent`}`
           + (snapshot.hidden ? ` · ${snapshot.hidden} finished over ${snapshot.hideDays}d ago, hidden` : '')
         return
       }
@@ -243,14 +253,14 @@
         repoTag(view))
       $('plate-title').textContent = view.title
       // "003 needs a human: review rounds exhausted": the cause in plain words, first.
-      $('plate-sub').textContent = view.stage === 'needs-human' ? plain(view) : [where(view), waiting(view)].filter(Boolean).join(' · ')
+      $('plate-sub').textContent = view.stage === 'needs-human' ? plain(view) : [where(view), waiting(view), view.offline].filter(Boolean).join(' · ')
       const left = Math.max(0, view.roundLimit - view.round)
       fill($('plate-coins'), ...coins(view))
       $('plate-coins').setAttribute('aria-label', `round ${view.round} of ${view.roundLimit}`)
       fill($('plate-lives'), el('span', { class: 'times', 'aria-hidden': 'true', text: '×' }), String(left),
         el('span', { class: 'sr', text: ` round${left === 1 ? '' : 's'} left` }))
       $('plate-lives').title = `${left} round${left === 1 ? '' : 's'} left`
-      $('plate-cost').textContent = OW.data.spend(view.cost, view.tokens)
+      $('plate-cost').textContent = spent(view)
       $('plate-risk').textContent = view.risk ? `${view.risk} risk` : ''
       $('plate-risk').className = `risk ${view.risk ? `risk-${view.risk}` : ''}`
     }
@@ -262,12 +272,13 @@
       return el('tr', { 'data-job': view.id, class: view.stage === 'needs-human' ? 'human' : null },
         el('td', { class: 'num', text: view.num }),
         el('td', { class: 'title' },
-          el('button', { type: 'button', class: 'open', 'data-job': view.id, text: view.title })),
+          el('button', { type: 'button', class: 'open', 'data-job': view.id, text: view.title }), view.factory ? [' ', repoTag(view)] : null),
         el('td', {}, view.known ? `${view.districtName} · ${view.stage}` : el('span', { class: 'bad', text: `unknown stage "${view.stage}"` }),
-          waiting(view) ? el('span', { class: `flag ${view.stage === 'needs-human' ? '' : 'wait'}`, text: ` ${waiting(view)}` }) : null),
+          waiting(view) ? el('span', { class: `flag ${view.stage === 'needs-human' ? '' : 'wait'}`, text: ` ${waiting(view)}` }) : null,
+          view.offline ? el('span', { class: 'flag wait', text: ` ${view.offline}` }) : null),
         el('td', { class: 'num', text: view.round ? `${view.round}/${view.roundLimit}` : '—' }),
         el('td', {}, view.round && r ? roundRow(view, r) : '—'),
-        el('td', { class: 'num', text: OW.data.spend(view.cost, view.tokens) }))
+        el('td', { class: 'num', text: spent(view) }))
     }
 
     function items(snapshot) {
@@ -275,7 +286,7 @@
       const body = $('items-rows')
       // Every job, or the jobs in the district whose name was clicked.
       const jobs = trayOf ? snapshot.jobs.filter((v) => v.district === trayOf.id) : snapshot.jobs
-      const shown = jobs.map((v) => [v.id, v.title, v.stage, v.round, v.roundLimit, v.cost, v.tokens, v.verdicts, waiting(v)])
+      const shown = jobs.map((v) => [v.id, v.title, v.stage, v.round, v.roundLimit, v.cost, v.tokens, v.verdicts, waiting(v), v.repo, v.repoColor, v.offline])
       $('items-toggle').textContent = `Items · ${snapshot.jobs.length}`
       if (!changed(body, [shown, snapshot.hidden, snapshot.hideDays, trayOf])) return
       const focus = document.activeElement && body.contains(document.activeElement) ? document.activeElement.dataset.job : null
@@ -320,21 +331,23 @@
       const time = OW.data.elapsed(view, nowMs)
       const rounds = view.rounds || (view.round && view.verdicts ? [view.verdicts] : [])
       if (changed(node, [view.id, view.title, view.stage, view.round, view.roundLimit, view.cost, view.tokens, view.risk, rounds, time,
-        view.links, view.hint, waiting(view), view.repo, view.reopen, view.kind, view.filesCount])) {
+        view.links, view.hint, waiting(view), view.repo, view.reopen, view.kind, view.filesCount, view.builds, view.offline])) {
         node.classList.toggle('human', view.stage === 'needs-human')
         fill($('panel-num'), `${view.num} · ${view.slug}`,
           repoTag(view))
         $('panel-title').textContent = view.title
         fill($('panel-where'), `${where(view)} · ${view.stage}`,
-          waiting(view) ? el('span', { class: `flag ${view.stage === 'needs-human' ? '' : 'wait'}`, text: waiting(view) }) : null)
+          waiting(view) ? el('span', { class: `flag ${view.stage === 'needs-human' ? '' : 'wait'}`, text: waiting(view) }) : null,
+          view.offline ? el('span', { class: 'flag wait', text: view.offline }) : null)
         fill($('panel-rounds'), ...rounds.map((r) => roundRow(view, r)),
-          view.rounds === null && view.round > 1 ? el('div', { class: 'note', text: 'Earlier rounds are on the board.' }) : null)
+          view.rounds === null && view.round > 1 ? el('div', { class: 'note', text: 'Only the current round is reported.' }) : null)
         fill($('panel-meta'), ...[
           view.risk ? el('span', { class: `risk-${view.risk}`, text: `${view.risk} risk` }) : null,
+          view.builds ? el('span', { text: `builds in ${view.builds}` }) : null,
           view.kind !== 'code' ? el('span', { text: view.kind === 'both' ? 'code + files' : 'files' }) : null,
           view.filesCount !== null ? el('span', { text: `${view.filesCount} file${view.filesCount === 1 ? '' : 's'}` }) : null,
           view.reopen ? el('span', { text: view.reopen }) : null,
-          el('span', { text: OW.data.spend(view.cost, view.tokens) }),
+          el('span', { text: spent(view) }),
           time ? el('span', { text: time }) : null,
         ])
         fill($('panel-links'), ...links(view))
@@ -418,7 +431,8 @@
 
     // ---- Wiring ----------------------------------------------------------------
 
-    $('demo-tag').hidden = !demo
+    $('demo-tag').hidden = !demo && !sample
+    if (sample) { $('demo-tag').textContent = 'Sample'; $('demo-tag').title = 'The repo\u2019s sample snapshot, not the real factories' }
     fold(folded)
     $('alerts-head').addEventListener('click', () => { fold(!folded); onSetting('alerts', folded ? 'collapsed' : 'open') })
     fill($('menu-legend'), ...legendRows().map(([what, name, means]) => el('li', {}, legendMark(what), el('span', {}, el('b', { text: name }), `: ${means}`))))
@@ -478,7 +492,7 @@
     })
 
     return {
-      status, banner, outage, alerts, plate, items, tray, panel, menu, say,
+      status, banner, note, outage, alerts, plate, items, tray, panel, menu, say,
       camera: showCamera, sound: showSound, settings: showSettings, quality: showQuality, ticker: showTicker,
       get trayOpen() { return trayOpen },
       get menuOpen() { return menuOpen },

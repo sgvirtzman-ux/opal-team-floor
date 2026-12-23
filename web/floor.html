@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Not "Opal": factory/bin/dashboard looks for that exact title to tell whether the board is already running. -->
 <title>Opal Works</title>
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <style>
@@ -232,6 +231,12 @@
     color: var(--human); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere;
   }
 
+  .reader-note {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, calc(100vw - 32px));
+    padding: 5px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--charcoal);
+    color: var(--muted); font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere;
+  }
+
   /* Items: every job as a list. It needs no canvas. */
   .tray, .panel, .menu {
     position: fixed; right: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
@@ -406,6 +411,8 @@
   <button class="pill" id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu" title="Settings, what the shapes mean, the keys (?)">Menu</button>
 </nav>
 <div id="banner" class="banners" role="alert"></div>
+<!-- The reader can't read Jira: what is shown may be behind, but the factories are fine. -->
+<div id="note" class="reader-note" role="status" hidden></div>
 <div class="outage" id="outage" role="alert" hidden>
   <div class="outage-body">
     <div class="outage-title"><span class="flame" aria-hidden="true"></span><span id="outage-title">Connection lost</span></div>
@@ -509,6 +516,7 @@
 <!-- Classic scripts, in order. Not modules: python's http.server can serve .js as text/plain on Windows. -->
 <script src="floor/tables.js"></script>
 <script src="floor/data.js"></script>
+<script src="floor/team.js"></script>
 <script src="floor/state.js"></script>
 <script src="floor/motion.js"></script>
 <script src="floor/alarm.js"></script>

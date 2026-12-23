@@ -345,12 +345,15 @@
   const accident = (name, pen, site, f, a, o) => (ACCIDENTS[name] || ACCIDENTS.stall)(pen, site, f, a, o)
 
   // The Alarm Bay's wall panel: who is waiting for a person.
-  function panel(pen, at, nums, more) {
+  // Two jobs' numbers fit side by side, but only one Jira key.
+  function panel(pen, at, waiting) {
+    const shown = waiting.slice(0, waiting[0].length > 4 ? 1 : 2)
+    const more = waiting.length - shown.length
     pen.at(at.x, at.y + 0.04, at.z, (g) => {
       g.transform(1, 0.5, 0, 1, 0, 0) // lie along the wall
       g.textAlign = 'center'; g.textBaseline = 'middle'
       g.fillStyle = C.magenta; g.font = `700 11px ${MONO}`
-      g.fillText(nums + (more ? ` +${more}` : ''), 0, -4)
+      g.fillText(shown.join(' ') + (more ? ` +${more}` : ''), 0, -4, 62)
       g.fillStyle = C.muted; g.font = `600 5.5px ${SANS}`
       g.fillText('WAITING FOR YOU', 0, 6.5)
     })

@@ -1,8 +1,10 @@
 /* Opal Works: start-up. Reads the URL and what was chosen last time, picks
-   where the job files come from (the server, or the demo), and runs the loop:
+   where the jobs come from (the team snapshot, the sample, or the demo), and runs the loop:
    poll, place, show, say.
 
-   ?demo=1            the scripted demo instead of the real jobs/ folder
+   ?source=fixture    the repo's sample snapshot instead of the real one, for
+                      working on the floor: serve the repo's root, not web/
+   ?demo=1            the scripted demo instead of the team's jobs
    &seed=<n>          make the demo repeatable
    &speed=<x>         run the demo's clock x times faster
    &at=<seconds>      start the demo's clock here, to watch one part of it
@@ -36,41 +38,26 @@
   const system = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
   const lessMotion = () => prefs.motion === 'less' || Boolean(system && system.matches)
 
-  // The server's files, read the way the board reads them.
-  function serverSource() {
-    const failed = (url, status) => Object.assign(new Error(`${url}: HTTP ${status}`), { status })
-    const fromDisk = () => new Error('Opened as a file, so Opal Works can\'t read jobs/. Run factory/bin/dashboard '
-      + '(/factory run starts it) and open floor.html at the address it prints, or add ?demo=1 for the demo')
-    return {
-      async text(url) {
-        if (location.protocol === 'file:') throw fromDisk()
-        const res = await fetch(url, { cache: 'no-store' })
-        if (!res.ok) throw failed(url, res.status)
-        return res.text()
-      },
-      // python -m http.server serves an HTML index for directories; read its links.
-      async list(url) {
-        if (location.protocol === 'file:') throw fromDisk()
-        const res = await fetch(url, { cache: 'no-store' })
-        if (!res.ok) throw failed(url, res.status)
-        const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
-        return [...doc.querySelectorAll('a')].flatMap((a) => {
-          try { return [decodeURIComponent(a.getAttribute('href'))] } catch { return [] }
-        })
-      },
+  // The team snapshot, with the two times that tell its age by the server's clock.
+  async function readSnapshot(url) {
+    if (location.protocol === 'file:') {
+      throw new Error('Opened as a file, so Opal Works can\'t read the team snapshot. Serve it over HTTP (README.md says how), or add ?demo=1 for the demo')
     }
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) throw Object.assign(new Error(`${url}: HTTP ${res.status}`), { status: res.status })
+    const time = (name) => Date.parse(res.headers.get(name) || '')
+    return { text: await res.text(), served: time('Date'), written: time('Last-Modified') }
   }
 
   const demo = on('demo') ? OW.demo.createSource({ seed: number('seed'), speed: number('speed'), freeze: number('freeze'), at: number('at') }) : null
   // The debug panel can cut the power: every read then fails the way it does when the server is gone.
-  const files = demo || serverSource()
+  const sample = !demo && params.get('source') === 'fixture'
   let cut = false
   const gone = () => Promise.reject(new TypeError('Failed to fetch (power cut from the debug panel)'))
-  const store = OW.data.createStore({
-    source: { text: (url) => (cut ? gone() : files.text(url)), list: (url) => (cut ? gone() : files.list(url)) },
-    now: demo ? demo.now : undefined,
-    isColor: (c) => CSS.supports('color', c),
-  })
+  const isColor = (c) => CSS.supports('color', c)
+  const store = demo
+    ? OW.data.createStore({ source: { text: (url) => (cut ? gone() : demo.text(url)), list: (url) => (cut ? gone() : demo.list(url)) }, now: demo.now, isColor })
+    : OW.team.createStore({ read: () => (cut ? gone() : readSnapshot(sample ? '../fixtures/team-snapshot.json' : 'snapshot.json')), isColor, still: sample })
 
   let snapshot = null
   let world = null
@@ -131,6 +118,7 @@
 
   const hud = OW.hud.create({
     demo: Boolean(demo),
+    sample,
     alerts: prefs.alerts,
     onOpen: open,
     onClose: close,
@@ -276,6 +264,7 @@
     hud.plate(focused, snapshot)
     hud.items(snapshot)
     hud.panel(opened ? snapshot.byId.get(opened) : null, store.now(), { focus })
+    hud.note(snapshot.note || null)
     showCamera()
     if (view && hud.menuOpen) hud.quality(view.inspect().quality)
     if (view) view.select(focused ? focused.id : null)
@@ -302,7 +291,14 @@
     if (!result.ok) {
       // The last known world stays up, with the power out; the lantern says why the factory can't be read.
       hud.status(false, result.snapshot ? 'connection lost' : 'no connection')
-      hud.outage(result.error, Boolean(result.snapshot))
+      hud.outage(result.error, Boolean(result.snapshot), result.title)
+      // Opened during the outage, but there is something to show: the team as the reader last saw it.
+      if (!world && result.snapshot) {
+        snapshot = result.snapshot
+        world = OW.state.place(snapshot, null)
+        if (view) view.update(world, snapshot, null)
+        show()
+      }
       if (view) view.power(false)
       audio.hum(false)
       // More than one poll missed: what happened meanwhile is not replayed when it is back.
@@ -331,7 +327,7 @@
     }
     tell(result)
     show()
-    hud.status(true, `${demo ? 'demo' : 'jobs/'} · ${new Date().toLocaleTimeString()}`)
+    hud.status(true, `${demo ? 'demo' : sample ? 'sample' : 'team'} · ${new Date().toLocaleTimeString()}`)
   }
 
   document.addEventListener('visibilitychange', () => {
@@ -349,7 +345,7 @@
   showSettings()
 
   poll()
-  setInterval(poll, T.timing.pollMs)
+  setInterval(poll, demo ? T.timing.pollMs : T.team.pollMs)
 
   // For checking the page by hand, and for the debug panel.
   OW.app = {

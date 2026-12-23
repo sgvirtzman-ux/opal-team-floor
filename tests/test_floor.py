@@ -131,6 +131,13 @@ check("a spec held for a decision rests at the Drafting Table, clear of the spec
       and all(v >= 0 for v in held["area"]) and held["area"][0] + held["area"][2] <= 1 and held["area"][1] + held["area"][3] <= 1, held)
 check("a belt takes it there and back, and a chute to the scrap heap",
       ["spec", "needs-decision", "belt"] in tables["edges"] and ["needs-decision", "rejected", "chute"] in tables["edges"])
+shelf = stages["parked"]
+check("a parked job rests at the Receiving Dock, clear of intake and needs-info, in Needs human, neither at work nor done",
+      shelf["district"] == "receiving" and shelf["column"] == "Needs human" and not shelf.get("live") and not shelf.get("done")
+      and apart(shelf["area"], stages["intake"]["area"]) and apart(shelf["area"], stages["needs-info"]["area"])
+      and all(v >= 0 for v in shelf["area"]) and shelf["area"][0] + shelf["area"][2] <= 1 and shelf["area"][1] + shelf["area"][3] <= 1, shelf)
+check("a belt joins it to intake, and a chute goes to the scrap heap",
+      ["intake", "parked", "belt"] in tables["edges"] and ["parked", "rejected", "chute"] in tables["edges"])
 bayed = [s for s in tables["stages"] if s.get("bays")]
 check("the stations with bays are build and review, and each has a rack on the ground in front of its district",
       {s["stage"] for s in bayed} == {"build", "review"} and all(s["rack"][1] >= 1 and 0 <= s["rack"][0] and s["rack"][0] + s["rack"][2] <= 1 for s in bayed)
@@ -214,6 +221,8 @@ cases = {
     "an escalation resolved by a person's merge": lambda sc, j, st, w: w[-2:] == ["needs-human", "merged"],
     "git mode: a code job handed off, then merged by a person": lambda sc, j, st, w: j.get("git") is True and j.get("deliverable", "code") == "code" and w[-3:] == ["merging", "handoff", "merged"],
     "a spec held for a person's decision: sent back, held again, then approved and built": lambda sc, j, st, w: w == ["intake", "spec", "needs-decision", "spec", "needs-decision", "build", "gate", "review", "approve", "merging", "merged"],
+    "a job parked mid-build, then built where it left off": lambda sc, j, st, w: w == ["intake", "spec", "build", "parked", "build", "gate", "review", "approve", "merging", "merged"]
+        and st[3].get("reason") in ("ticket closed", "label removed"),
 }
 missing = [name for name, pred in cases.items() if not has(pred)]
 check("the demo has a scenario for every case the world draws", not missing, missing)
@@ -267,8 +276,11 @@ check("each accident is drawn, and each cause's shape is an icon", {c["accident"
       ({c["accident"] for c in al["causes"]} - accidents, {c["icon"] for c in al["causes"]} - icons))
 alarm_code = stripped["floor/render.js"] + stripped["floor/props.js"]
 knows = sorted(name for name, text in stripped.items() if "needs-decision" in text)
-check("a spec held for a decision has no alarm, siren, art or sound of its own: only the tables, the data, the state, the demo and the news know the stage",
-      knows == ["floor/data.js", "floor/demo.js", "floor/news.js", "floor/state.js", "floor/tables.js"], knows)
+check("a spec held for a decision has no alarm, siren, art or sound of its own: only the tables, the data (the team's too), the state, the demo and the news know the stage",
+      knows == ["floor/data.js", "floor/demo.js", "floor/news.js", "floor/state.js", "floor/tables.js", "floor/team.js"], knows)
+knows = sorted(name for name, text in stripped.items() if re.search(r"""["']parked["']|\.parked\b""", text))
+check("a parked job has no alarm, siren, art or sound of its own: only the tables, the data (the team's too), the state, the paths, the demo and the news know the stage",
+      knows == ["floor/data.js", "floor/demo.js", "floor/motion.js", "floor/news.js", "floor/state.js", "floor/tables.js", "floor/team.js"], knows)
 check("the hand-off pad has no siren lamp, and its beacon is never magenta",
       "'handoff'" not in re.search(r"function sirenSpot\(.*?\n  \}", sources["floor/scene.js"], re.S).group(0).replace("Hand-off", "")
       and re.search(r"if \(F\.handoff\) \{.*?mix\(C\.amber, C\.cyan", stripped["floor/render.js"], re.S) is not None)
@@ -454,10 +466,13 @@ on_disk = {p.relative_to(FACTORY).as_posix() for p in WORLD.glob("*.js")}
 check("every script in factory/floor/ is loaded by the page", set(scripts) == on_disk, set(scripts) ^ on_disk)
 readme = read(REPO / "README.md")
 check("README.md tells of the demo, the kiosk, sound, quality and the camera", all(x in readme for x in ("?demo=1", "?kiosk=1", "?sound=1", "?quality=", "?camera=")))
-fork = re.search(r"Forked from .*?\b([0-9a-f]{7,40})\b", readme)
-check("README.md names the Opal commit the floor was forked from", fork is not None)
-check("the contract was pinned from that commit (or a later sync), and says so",
+fork = re.search(r"last synced to\s+`([0-9a-f]{7,40})`", readme)
+check("README.md names the Opal commit the floor was last synced to", fork is not None)
+check("the contract was pinned from that commit, and says so",
       fork is not None and (CONTRACT["opal_commit"] or "").startswith(fork.group(1)), (fork and fork.group(1), CONTRACT["opal_commit"]))
+
+check("no message tells a viewer to run Opal's dashboard", not found(r"bin/dashboard"), found(r"bin/dashboard"))
+check("README.md tells of the sample snapshot", "?source=fixture" in readme)
 
 # ---- The board link ---------------------------------------------------------------
 # The team floor has no board, so it links to none: Opal's Board button and Open in board are gone.
@@ -484,7 +499,8 @@ check("shortTokens rounds in integers: no toFixed or round",
       not re.search(r"toFixed|round\(", spend_fns["shortTokens"][1] or ""), spend_fns["shortTokens"][1])
 hud_src = stripped["floor/hud.js"]
 check("the floor page writes a job's and the total's cost with OW.data.spend, never money(",
-      "money(" not in hud_src and hud_src.count("OW.data.spend(") == 4, hud_src.count("OW.data.spend("))
+      "money(" not in hud_src and hud_src.count("OW.data.spend(") == 1 and hud_src.count("spent(") == 5 and "toFixed" not in hud_src,
+      (hud_src.count("OW.data.spend("), hud_src.count("spent(")))
 goods_src = stripped["floor/goods.js"]
 check("goods.js keeps no clock of its own: no performance, Date or document",
       not re.search(r"\b(performance|Date|document)\b", goods_src), re.findall(r"\b(performance|Date|document)\b", goods_src))
@@ -498,7 +514,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm')
 const dir = process.argv[2]
 const quiet = []
 console.warn = (...a) => quiet.push(a.join(' '))
-for (const f of ['tables', 'data', 'state', 'motion', 'alarm', 'quality', 'prefs', 'news', 'audio', 'demo', 'art', 'goods', 'cast', 'camera', 'scene']) vm.runInThisContext(fs.readFileSync(path.join(dir, f + '.js'), 'utf8'), { filename: f + '.js' })
+for (const f of ['tables', 'data', 'team', 'state', 'motion', 'alarm', 'quality', 'prefs', 'news', 'audio', 'demo', 'art', 'goods', 'cast', 'camera', 'scene']) vm.runInThisContext(fs.readFileSync(path.join(dir, f + '.js'), 'utf8'), { filename: f + '.js' })
 const OW = globalThis.OpalWorks, T = OW.tables
 const check = (name, cond, detail) => console.log((cond ? 'PASS ' : 'FAIL ') + name + (!cond && detail !== undefined ? '  [' + JSON.stringify(detail) + ']' : ''))
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -530,14 +546,15 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
 ;(async () => {
   // ---- Every job once, at its stage's district (the spec's table, written out here) ----
   const WHERE = { intake: 'receiving', 'needs-info': 'receiving', spec: 'blueprint', build: 'forge', gate: 'gate', review: 'lens', approve: 'tower',
-    merging: 'mainline', 'needs-human': 'alarm', handoff: 'handoff', merged: 'done', delivered: 'done', rejected: 'scrap' }
+    merging: 'mainline', 'needs-human': 'alarm', handoff: 'handoff', merged: 'done', delivered: 'done', rejected: 'scrap', parked: 'receiving' }
+  const PARKED = (stage, reason = 'label removed') => ({ stage, reason, at: ago(0.01) })
   let io = folder({ 'config.json': '{"concurrency": 3}' })
-  Object.keys(WHERE).forEach((stage, i) => put(io, String(i + 1).padStart(3, '0') + '-' + stage, stage, { ended: ['merged', 'delivered', 'rejected'].includes(stage) ? ago(0.1) : null }))
+  Object.keys(WHERE).forEach((stage, i) => put(io, String(i + 1).padStart(3, '0') + '-' + stage, stage, { ended: ['merged', 'delivered', 'rejected'].includes(stage) ? ago(0.1) : null, ...(stage === 'parked' ? { parked: PARKED('build') } : {}) }))
   let r = await io.store.poll()
   let world = OW.state.place(r.snapshot, null)
-  check('a first poll reads every job', r.ok && r.snapshot.jobs.length === 13, r.error)
+  check('a first poll reads every job', r.ok && r.snapshot.jobs.length === 14, r.error)
   check('a first poll replays nothing: no events', r.first && r.events.length === 0)
-  check('each job appears exactly once', world.products.length === 13 && new Set(world.products.map((p) => p.id)).size === 13)
+  check('each job appears exactly once', world.products.length === 14 && new Set(world.products.map((p) => p.id)).size === 14)
   const wrong = world.products.filter((p) => p.district !== WHERE[r.snapshot.byId.get(p.id).stage]).map((p) => p.id)
   check("each job is at its stage's district", wrong.length === 0, wrong)
   const geo = OW.state.geometry()
@@ -557,7 +574,7 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
   io.files['jobs/021-broken/job.json'] = '{"id": "021-broken", "stage": '
   io.files['jobs/022-list/job.json'] = '[1, 2]'
   r = await io.store.poll()
-  check('a job.json that is not JSON, or not an object, is skipped without stopping the poll', r.ok && r.snapshot.jobs.length === 14 && quiet.length >= 2, quiet)
+  check('a job.json that is not JSON, or not an object, is skipped without stopping the poll', r.ok && r.snapshot.jobs.length === 15 && quiet.length >= 2, quiet)
 
   // ---- Done aging -------------------------------------------------------------
   io = folder({ 'config.json': '{"done_compact_days": 3, "done_hide_days": 7}' })
@@ -716,6 +733,24 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
     heldAt.district === 'blueprint' && draftAt.district === 'blueprint' && heldAt.station === 'needs-decision' && Math.hypot(heldAt.x - draftAt.x, heldAt.y - draftAt.y) > 1
     && heldAt.facets === 1 && !heldLand.crew.some((c) => c.job === '001-d') && heldLand.crew.some((c) => c.job === '002-d'), [heldAt, draftAt])
   check('and it is no alarm: only the job that needs a human is in the Alarm Bay', same(heldLand.alarm.waiting, ['003-d']) && !('001-d' in heldLand.alarm.causes))
+  io = folder({ 'config.json': '{}' }); put(io, '001-k', 'parked', { round: 1, ended: ago(0.01), parked: PARKED('build', 'ticket closed') }); put(io, '002-k', 'intake'); put(io, '003-k', 'needs-info'); put(io, '004-k', 'parked', { parked: null })
+  r = await io.store.poll()
+  const shelved = r.snapshot.jobs[0], dock = OW.state.place(r.snapshot, null)
+  check('a parked job: its flag, and a hint with why, where it resumes, and how to resume or reject it; in Needs human, and not at work',
+    shelved.flag === 'parked' && same(shelved.hint, ['ticket closed; resumes from build', 'once the ticket is open and labeled again: /factory run', 'or reject it: /factory <anything>'])
+    && shelved.known && shelved.column === 'Needs human' && !shelved.live && !shelved.done && !shelved.compact && shelved.cause === null && r.snapshot.running === 1 && r.snapshot.problems.length === 0, shelved)
+  const spots = ['001-k', '002-k', '003-k'].map((id) => dock.byId.get(id))
+  check('it rests at the Receiving Dock, apart from the job at intake and the one with a question, with nobody working on it',
+    spots.every((p) => p.district === 'receiving') && spots[0].station === 'parked' && [1, 2].every((i) => Math.hypot(spots[0].x - spots[i].x, spots[0].y - spots[i].y) > 1)
+    && !dock.crew.some((c) => c.job === '001-k') && dock.alarm.calm, spots)
+  io = folder({ 'config.json': '{}' }); for (const id of ['001-k', '002-k', '003-k']) put(io, id, 'parked', { round: 1, parked: PARKED('build') })
+  const row = [...OW.state.place((await io.store.poll()).snapshot, null).products].sort((a, b) => a.x - b.x)
+  check('three parked jobs stand in one row, a tile or more apart', row.length === 3 && row.every((p) => p.y === row[0].y) && row[1].x - row[0].x >= 1 && row[2].x - row[1].x >= 1, row)
+  check('a parked job whose record can\'t be read is still shown, with no hint', r.snapshot.jobs[3].flag === 'parked' && same(r.snapshot.jobs[3].hint, []) && dock.byId.get('004-k').station === 'parked', r.snapshot.jobs[3])
+  io = folder({ 'config.json': '{}', 'jobs/001-k/decision.md': 'APPROVE\n' }); put(io, '001-k', 'merging', { round: 1 }); await io.store.poll()
+  const around = []
+  for (const [stage, extra] of [['parked', { parked: PARKED('merging') }], ['merging', {}]]) { put(io, '001-k', stage, { round: 1, ...extra }); around.push(...(await io.store.poll()).events.map((e) => e.type)) }
+  check('parked after its approval and back: two moves, and the approval isn\'t stamped again', same(around, ['move', 'move']), around)
   const why = (text, build) => OW.data.escalationCause('ESCALATE\n\n## Why\n' + text + '\n', build || null)
   const causes = [why('The builder is blocked:\n\nNo database.', 'STATUS: BLOCKED\n\n### Live data request\n1. q\n'), why('The gate failed in round 3, the last allowed round.'), why('Review rounds exhausted. Outstanding'),
     why('The branch conflicts with main in: a.py'), why('The gate failed after syncing with main.'), OW.data.escalationCause('ESCALATE\n\n## Why\nRisky.\n\n## For the human\nLook.\n', null), why('???'), OW.data.escalationCause(null, null)]
@@ -724,6 +759,12 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
 
   // ---- Motion: how a move is walked ----------------------------------------------
   const M = OW.motion
+  const RUNNING = ['intake', 'spec', 'build', 'gate', 'review', 'approve', 'merging']
+  const shelfWalks = [...RUNNING.flatMap((s) => [[s, 'parked'], ['parked', s]]), ['parked', 'rejected'], ['parked', 'merged']].map(([a, b]) => [a, b, M.plan(a, b)])
+  check('every move to and from parked has a path of its own, one hop long', shelfWalks.every(([a, b, p]) => p && p.hops === 1 && p.legs.length === 1 && p.legs[0][0] === a && p.legs[0][p.legs[0].length - 1] === b), shelfWalks.filter((x) => !x[2]))
+  const everyStage = T.stages.map((s) => s.stage)
+  const through = everyStage.flatMap((a) => everyStage.filter((b) => a !== 'parked' && b !== 'parked').map((b) => M.stagePath(a, b))).filter((p) => p && p.includes('parked'))
+  check('a move that skipped stages never seems to go by way of parked', through.length === 0 && same(M.stagePath('intake', 'review'), ['intake', 'spec', 'build', 'gate', 'review']) && same(M.stagePath('needs-human', 'parked'), ['needs-human', 'build', 'parked']), through)
   check('a move that skipped stages walks the stages between', same(M.stagePath('build', 'approve'), ['build', 'gate', 'review', 'approve']))
   const far = M.plan('intake', 'approve')
   check('at most three hops are played, then it snaps', far.hops === 5 && far.legs.length === 3 && far.snap && !M.plan('intake', 'spec').snap, far)
@@ -736,7 +777,7 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
   const chuteKeys = T.edges.filter(([, , kind]) => kind === 'chute').map(([a, b]) => a + '>' + b)
   const slideKeys = [...OW.scene.plan().slides.keys()]
   check('one flume per chute edge, and every one of them into the Scrap Heap',
-    same([...slideKeys].sort(), [...chuteKeys].sort()) && slideKeys.length === 5 && slideKeys.every((k) => /^[a-z-]+>rejected$/.test(k)), slideKeys)
+    same([...slideKeys].sort(), [...chuteKeys].sort()) && slideKeys.length === 6 && slideKeys.every((k) => /^[a-z-]+>rejected$/.test(k)), slideKeys)
   const legsOf = (from, to) => M.plan(from, to).legs.flatMap((leg, i) => (i ? leg.slice(1) : leg))
   const wrongFlume = T.edges.filter(([a, b, kind]) => kind === 'chute' && b === 'rejected' && !same(M.chutes(legsOf(a, 'rejected')), [a + '>rejected'])).map(([a]) => a)
   check('a reject slides down its own flume and no other', wrongFlume.length === 0, wrongFlume)
@@ -815,6 +856,9 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
   const lit = [await facets('build', { round: 2 }), await facets('needs-human', { round: 3 }, because('Review rounds exhausted.')), await facets('needs-human', { round: 1 }, because('The builder is blocked: no key.')),
     await facets('handoff', { round: 1 }), await facets('needs-info'), await facets('rejected', { ended: ago(0.01) })]
   check('rework puts a job back at the bench; a job that waits on a person keeps what it had', same(lit.map((x) => [x.facets, x.raw]), [[2, false], [4, false], [2, false], [6, false], [0, true], [0, true]]), lit.map((x) => [x.facets, x.raw]))
+  const shelvedAt = {}
+  for (const s of OW.data.LIVE) shelvedAt[s] = (await facets('parked', { round: 1, parked: PARKED(s) })).facets === (await facets(s, { round: 1 })).facets
+  check('a parked job keeps the facets of the stage it was parked from, whichever of the seven that was', Object.keys(shelvedAt).length === 7 && Object.values(shelvedAt).every(Boolean), shelvedAt)
   check('model tiers: Fable three stars, Opus two, Sonnet one, Haiku a dot', same(['claude-fable-5-2', 'opus', 'claude-sonnet-5-5', 'haiku', 'something-else', null].map(OW.state.tier), [3, 2, 1, 0, null, null]))
 
   // People are there when a human is involved, and only then.
@@ -961,7 +1005,7 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
     async list(url) { return D.listing(built(), url) } } })
   const moves = {}, events = {}, views = {}, kinds = new Set(); let ok = true, most = 0, sum = 0, polls = 0, problems = new Set(), crewed = true
   world = null
-  for (clock = 0; clock <= 840; clock += 0.5) {
+  for (clock = 0; clock <= 880; clock += 0.5) {
     r = await demo.poll(); ok = ok && r.ok
     world = OW.state.place(r.snapshot, world)
     const live = r.snapshot.jobs.filter((x) => x.live).length
@@ -988,7 +1032,7 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
   check('the demo keeps about `concurrency` jobs at work', most >= 3 && most <= 4 && sum / polls > 2, [most, sum / polls])
   check('the crew at the lens stations are always routed reviewers', crewed)
   const demoJobs = []
-  for (let t = 0; t <= 840; t += 10) for (const [name, x] of D.build(0, t).files) if (name.endsWith('/job.json')) demoJobs.push(JSON.parse(x))
+  for (let t = 0; t <= 880; t += 10) for (const [name, x] of D.build(0, t).files) if (name.endsWith('/job.json')) demoJobs.push(JSON.parse(x))
   const counted = demoJobs.map((j) => j.tokens)
   check('every demo job.json has a token count, and the counts reach millions',
     demoJobs.length > 0 && counted.every((n) => typeof n === 'number' && Number.isFinite(n)) && Math.max(...counted) >= 1e6, counted.filter((n) => typeof n !== 'number'))
@@ -1041,6 +1085,13 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
     check('the held spec is there to read while the job waits, and gone while the spec writer revises it',
       has(2, 'spec.md') && !has(3, 'spec.md') && has(4, 'spec.md') && !has(4, 'build.md') && !has(4, 'decision.md') && !has(4, 'round-1/checks.md'))
   }
+  const shelfJob = view('parked', 'parked')
+  check('a job parked mid-build: why and where it resumes, then the same round to the merge',
+    shelfJob.flag === 'parked' && shelfJob.hint[0] === 'label removed; resumes from build' && shelfJob.district === 'receiving' && shelfJob.round === 1 && !shelfJob.live
+    && same(of('parked', 'new-round').map((e) => e.round), [1]) && view('parked', 'merged').round === 1 && !walked('parked').includes('needs-human'), shelfJob)
+  const records = demoJobs.filter((j) => j.stage === 'parked' || j.parked)
+  check('every demo job.json at parked has a whole record, and no other has one', records.length > 0 && records.every((j) => j.stage === 'parked' && OW.data.LIVE.has(j.parked.stage)
+    && ['ticket closed', 'label removed'].includes(j.parked.reason) && !Number.isNaN(Date.parse(j.parked.at))), records.map((j) => j.parked))
   // The debug panel's hold on the demo: a forced job reads like any other change.
   const held = D.build(0, 300)
   const some = held.folders.find((f) => JSON.parse(held.files.get('jobs/' + f + '/job.json')).stage === 'build') || held.folders[held.folders.length - 1]
@@ -1051,6 +1102,11 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
   const parkedJob = JSON.parse(early.files.get('jobs/' + first + '/job.json'))
   check('a job forced to needs-decision is held before any round, with no escalation written',
     parkedJob.stage === 'needs-decision' && parkedJob.round === 0 && parkedJob.ended === null && !early.files.has('jobs/' + first + '/decision.md'), parkedJob)
+  const toShelf = D.build(0, 5), backOff = D.build(0, scripts.parked.start + scripts.parked.begins[3] + 1)
+  D.force(toShelf, first, { stage: 'parked' }, 5); D.force(backOff, scripts.parked.id, { stage: 'gate' }, 5)
+  const [shelfForced, offShelf] = [toShelf.files.get('jobs/' + first + '/job.json'), backOff.files.get('jobs/' + scripts.parked.id + '/job.json')].map((x) => JSON.parse(x))
+  check('a job forced to parked has a whole record, and one forced out of it has none', shelfForced.stage === 'parked' && OW.data.LIVE.has(shelfForced.parked.stage) && shelfForced.parked.reason === 'label removed'
+    && !Number.isNaN(Date.parse(shelfForced.parked.at)) && shelfForced.round === 1 && offShelf.stage === 'gate' && !('parked' in offShelf), [shelfForced, offShelf])
   check('a forced job is in the stage it was forced to, for the cause it was given', forcedJob.stage === 'needs-human' && forcedJob.round >= 1
     && OW.data.escalationCause(held.files.get('jobs/' + some + '/decision.md'), null).kind === 'merge-failed' && OW.data.escalationCause(D.escalation('nonsense', 1), null).kind === 'unknown')
   const colors = new Set(Object.values(views).flatMap((v) => Object.values(v).map((x) => x.repoColor)))
@@ -1133,6 +1189,11 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
     && N.words({ type: 'move', job: '003-x', from: 'needs-decision', to: 'rejected' }, jobView) === '003 rejected'
     && N.words({ type: 'move', job: '003-x', from: 'intake', to: 'spec' }, jobView) === '003 accepted: on to the Drafting Table'
     && N.words({ type: 'move', job: '003-x', from: 'spec', to: 'build' }, jobView) === '003 is being built')
+  const resumed = Object.fromEntries([...OW.data.LIVE].map((to) => [to, N.words({ type: 'move', job: '003-x', from: 'parked', to }, jobView)]))
+  check('a parked job: why it was parked, and where it resumes, one sentence for each stage and none of them an approval or a new round',
+    N.words({ type: 'move', job: '003-x', from: 'build', to: 'parked' }, { ...jobView, parked: { stage: 'build', reason: 'ticket closed' } }) === '003 is parked: ticket closed'
+    && resumed.build === '003\'s ticket is back in the queue: it resumes at the bench' && Object.keys(resumed).length === 7 && new Set(Object.values(resumed)).size === 7
+    && Object.values(resumed).every((x) => x.startsWith('003\'s ticket is back in the queue: it resumes ') && !/approved|round|accepted/.test(x)), resumed)
   check('rework says which round; feedback says so; a hand-off uses the card\'s flag',
     N.words({ type: 'move', job: '003-x', from: 'review', to: 'build' }, jobView) === '003 sent back for changes: round 2' && N.words({ type: 'move', job: '003-x', from: 'gate', to: 'build' }, jobView) === '003 goes back to the bench: round 2'
     && N.words({ type: 'move', job: '003-x', from: 'needs-human', to: 'build' }, jobView) === '003 is back at work, with feedback' && N.words({ type: 'move', job: '003-x', from: 'merging', to: 'handoff' }, jobView) === '003 is ready for PR')
@@ -1146,6 +1207,7 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
   check('what needs no saying is not said: a cost, a new round, a decision the move tells of, a quiet leave',
     ['coin', 'new-round', 'decision', 'leave'].every((type) => N.words({ type, job: '003-x' }, jobView) === null))
   check('only a job that needs a human is urgent', N.urgent({ type: 'move', to: 'needs-human' }) && !N.urgent({ type: 'move', to: 'handoff' }) && !N.urgent({ type: 'gate-result', result: 'FAIL' }))
+  check('nor is a parked job', !N.urgent({ type: 'move', from: 'build', to: 'parked' }) && N.summary({ jobs: [{ num: '004', stage: 'parked', flag: 'parked', cause: null }], running: 0 }) === 'Opal Works: 1 job on the island, 0 running')
   check('a spec held for a decision is not urgent, and the first look doesn\'t count it as needing a human', !N.urgent({ type: 'move', from: 'spec', to: 'needs-decision' })
     && N.summary({ jobs: [{ num: '004', stage: 'needs-decision', flag: 'decision needed', cause: null }], running: 0 }) === 'Opal Works: 1 job on the island, 0 running')
   io = folder({ 'config.json': '{}' }); put(io, '001-s', 'build', { round: 1 }); put(io, '002-s', 'needs-human', { round: 3 })
@@ -1295,6 +1357,92 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
   check('a browser that refuses to make sound is survived, and says it has none', au.unlock() === false && au.play('stamp') === false && au.state().available === false)
   check('a browser with no WebAudio at all too', AU.create({}).state().available === false && (() => { const x = AU.create({}); x.set(true); return x.unlock() === false && x.play('stamp') === false })())
   check('every sound\'s length is its last note\'s end', AU.length(SD.sounds.jingle) === 1330 && Object.values(SD.sounds).every((v) => AU.length(v) > 0 && AU.length(v) <= 1500))
+  }
+
+  // ---- The team snapshot: every factory on one floor ------------------------------------
+  {
+  const fixture = JSON.parse(fs.readFileSync(path.join(dir, '../../fixtures/team-snapshot.json'), 'utf8'))
+  const iso = (ms) => new Date(ms).toISOString()
+  const entry = (factory, key, id, stage, extra = {}, top = {}) => ({ factory, key, summary: 'S ' + key, url: 'https://x.atlassian.net/browse/' + key, status: 'In Progress',
+    job: { format: 1, factory, updated: iso(NOW), job: id, repo: 'web', kind: 'code', stage, round: 1, round_limit: 3, risk: 'low', surfaces: [], gate: null, reviews: {}, cause: null,
+      cost_usd: 1.5, tokens: null, started: iso(NOW - 3600000), ended: null, pr_url: null, ...extra }, ...top })
+  const snap = (jobs, extra = {}) => ({ format: 1, generated_at: iso(NOW), reader_error: null,
+    factories: Object.fromEntries(jobs.map((j) => [j.factory, { last_seen: null, online: null, color: null }])), jobs, skipped: { unknown_format: 0, no_property: 0, invalid: 0 }, ...extra })
+  const team = (raw, opts = {}) => {
+    const io = { raw, served: NOW, age: 5000, fail: null, clock: NOW }
+    io.store = OW.team.createStore({ now: () => io.clock, isColor: (c) => /^#[0-9a-f]{6}$/.test(c), ...opts,
+      read: async () => { if (io.fail) throw io.fail; return { text: typeof io.raw === 'string' ? io.raw : JSON.stringify(io.raw), served: io.served, written: io.served - io.age } } })
+    return io
+  }
+
+  const stagesNow = T.stages.map((s) => s.stage)
+  const names = ['alex', 'sam', 'kim']
+  let io = team(snap(names.flatMap((f, n) => stagesNow.map((s, i) => entry(f, `P${n}X-${i + 1}`, `001-${s}`, s)))))
+  let r = await io.store.poll(), w = OW.state.place(r.snapshot, null)
+  const home = Object.fromEntries(T.stages.map((s) => [s.stage, s.district]))
+  check('team: three factories, a job at every stage: each on the floor once, at its stage\'s district', r.ok && w.products.length === names.length * stagesNow.length
+    && new Set(w.products.map((p) => p.id)).size === w.products.length && w.products.every((p) => p.district === home[r.snapshot.byId.get(p.id).stage]), r.error || w.products.length)
+  check('team: each job carries its own factory\'s tag and color, and no two factories share one', r.snapshot.jobs.every((v) => v.repo === v.id.split('/')[0] && v.factory === v.repo && v.repoColor === r.snapshot.factories.get(v.factory))
+    && new Set(r.snapshot.factories.values()).size === 3)
+  check('team: a dock for each factory, in its color', same(w.docks.map((d) => [d.repo, d.color]), [...r.snapshot.factories]), w.docks)
+  check('team: bays grow with the jobs at work across all the factories, up to the ceiling', r.snapshot.running > T.team.maxBays && r.snapshot.config.concurrency === T.team.maxBays)
+  const five = await team(snap([1, 2, 3, 4, 5].map((i) => entry(i % 2 ? 'alex' : 'sam', 'P-' + i, `00${i}-b`, 'build')))).store.poll()
+  check('team: five at work is five bays, none on the rack; a quiet team keeps its three', five.snapshot.config.concurrency === 5 && OW.state.place(five.snapshot, null).racks.length === 0
+    && (await team(snap([])).store.poll()).snapshot.config.concurrency === 3)
+
+  io = team(snap([entry('alex', 'P-1', '001-a', 'build'), entry('sam', 'P-2', '001-a', 'review', { gate: 'PASS', reviews: { code: 'pending', ux: 'pending' } })]))
+  r = await io.store.poll()
+  check('team: two factories with the same job id are two jobs, each numbered by its ticket', same(r.snapshot.jobs.map((v) => [v.id, v.num]), [['alex/001-a', 'P-1'], ['sam/001-a', 'P-2']]))
+  io.raw = snap([entry('alex', 'P-1', '001-a', 'build'), entry('sam', 'P-2', '001-a', 'needs-human', { gate: 'PASS', round: 3, reviews: { code: 'CHANGES', ux: 'PASS' }, cause: 'rounds-exhausted', pr_url: 'https://github.com/o/r/pull/12' })])
+  r = await io.store.poll()
+  const stuck = r.snapshot.byId.get('sam/001-a')
+  check('team: a change on one is only its own', r.events.length > 0 && r.events.every((e) => e.job === 'sam/001-a') && r.events.some((e) => e.type === 'move' && e.to === 'needs-human'), r.events)
+  check('team: the cause comes from the property, and the hint names whose it is', stuck.cause.kind === 'rounds-exhausted' && stuck.cause.text === 'review rounds exhausted' && same(stuck.hint, ['sam: merge PR #12 to approve, or give feedback'])
+    && OW.news.words({ type: 'move', job: stuck.id, from: 'review', to: 'needs-human' }, stuck) === 'P-2 needs a human: review rounds exhausted', stuck)
+  check('team: its links are the ticket and the PR; its verdicts are the current round\'s', same(stuck.links, [{ text: 'P-2', url: 'https://x.atlassian.net/browse/P-2' }, { text: 'PR #12', url: 'https://github.com/o/r/pull/12' }])
+    && same(stuck.verdicts, { round: 3, gate: 'PASS', reviews: { code: 'CHANGES', ux: 'PASS' } }) && stuck.rounds === null, stuck)
+  r = await team(snap([entry('a', 'P-1', '001-a', 'needs-human', { cause: 'constructor', cost_usd: null }, { url: 'javascript:alert(1)' }), entry('a', 'P-2', '002-a', 'parked'), entry('a', 'P-3', '003-a', 'warp')])).store.poll()
+  const odd = r.snapshot.jobs
+  check('team: an unknown cause is unknown, a link that isn\'t http(s) isn\'t one, and a cost nobody reported isn\'t $0.00', odd[0].cause.kind === 'unknown' && odd[0].cause.text === null && odd[0].links[0].url === null && odd[0].cost === null && r.snapshot.cost === 3)
+  check('team: a parked job says who can resume it; an unknown stage is a problem that names the ticket and the factory', odd[1].flag === 'parked' && odd[1].hint[0].startsWith('a: ') && same(r.snapshot.problems, ['P-3 (a) has unknown stage "warp"']), r.snapshot.problems)
+  check('team: entries that aren\'t whole are left out, and stop nothing', (await team(snap([entry('a', 'P-1', '001-a', 'build')], { jobs: [null, {}, 5, entry('a', 'P-1', '001-a', 'build'), { ...entry('b', 'P-2', '002-b', 'build'), job: null }] })).store.poll()).snapshot.jobs.length === 1)
+
+  // The outages: the reader stopped, the reader can't read Jira, one factory offline.
+  io = team(snap([entry('alex', 'P-1', '001-a', 'build')]))
+  io.age = T.team.staleMs + 1000
+  r = await io.store.poll()
+  check('team: a snapshot over three minutes old is a power cut that says since when, and still shows what was last seen', !r.ok && /^No word from the team reader since \S/.test(r.error) && r.snapshot.jobs.length === 1 && r.title !== null, r)
+  io.age = 5000
+  r = await io.store.poll()
+  check('team: a fresh one brings it back, as a first look: nothing replayed', r.ok && r.first && r.events.length === 0)
+  io.clock = NOW - 86400000
+  r = await io.store.poll()
+  check('team: age is by the server\'s clock, not this screen\'s, and so is the time a job has taken', r.ok && OW.data.elapsed(r.snapshot.jobs[0], io.store.now()) === '1h00m', [r.error, io.store.now() - NOW])
+  io.served = NaN; io.clock = NOW + T.team.staleMs * 2
+  check('team: with neither header, generated_at and this screen\'s clock tell the age', !(await io.store.poll()).ok)
+  io.served = NOW; io.clock = NOW
+  io.raw = snap([entry('alex', 'P-1', '001-a', 'build')], { reader_error: { at: iso(NOW - 600000), kind: 'rate limited' } })
+  r = await io.store.poll()
+  check('team: reader_error is a note, not an outage', r.ok && /^The team reader can't read Jira: rate limited since \S/.test(r.snapshot.note), r.snapshot.note)
+  io.raw = { ...io.raw, format: 2 }
+  r = await io.store.poll()
+  check('team: a format this page doesn\'t know says to reload it, over what was last seen', !r.ok && r.error.startsWith('Reload this page') && r.snapshot.jobs.length === 1, r.error)
+  io.raw = '{"format": 1, '
+  check('team: a snapshot that isn\'t JSON is an outage', !(await io.store.poll()).ok)
+  io.fail = Object.assign(new Error('x'), { status: 404 })
+  check('team: none there yet says so', /hasn't written one yet/.test((await io.store.poll()).error))
+  r = await team(snap([entry('alex', 'P-1', '001-a', 'build'), entry('sam', 'P-2', '001-a', 'build')], { factories: { alex: { online: false, last_seen: iso(NOW - 600000), color: '#123456' }, sam: { online: true, color: 'url(x)' } } })).store.poll()
+  check('team: an offline factory marks its own jobs only, and the power stays on', r.ok && /^alex offline since \S/.test(r.snapshot.jobs[0].offline) && r.snapshot.jobs[1].offline === null, r.snapshot.jobs)
+  check('team: a factory\'s own color is used when it is a color', r.snapshot.jobs[0].repoColor === '#123456' && T.repoColors.includes(r.snapshot.jobs[1].repoColor))
+  const crowd = Object.fromEntries('abcdefghij'.split('').map((n) => [n, {}]))
+  const all = OW.team.factoryColors(crowd, () => false)
+  check('team: past the palette and the docks, factories still get a color, and boats a plain dock', all.size === 10 && new Set([...all.values()].slice(0, 8)).size === 8
+    && OW.state.place((await team(snap(Object.keys(crowd).map((n, i) => entry(n, 'P-' + i, '001-a', 'merging')))).store.poll()).snapshot, null).docks.every((d) => d.repo === null))
+
+  io = team(fixture, { still: true })
+  io.age = 1e12
+  r = await io.store.poll()
+  check('team: the sample snapshot loads whole, however old its file is, with its clock at the moment it was made', r.ok && r.snapshot.jobs.length === fixture.jobs.length && io.store.now() === Date.parse(fixture.generated_at), r.error)
   }
 })().catch((err) => { console.log('FAIL the logic checks ran to the end  [' + JSON.stringify(String(err && err.stack || err)) + ']') })
 """
