@@ -16,14 +16,18 @@ What it is not:
 
 - **The floor** reads the team snapshot and shows every factory
   ([#5](https://github.com/sgvirtzman-ux/opal-team-floor/issues/5)). It has run on sample data only.
-- **The reader** is being ported from Python to C# ([#10](https://github.com/sgvirtzman-ux/opal-team-floor/issues/10)).
-  Both are in `reader/` for now: the C# reader (`reader/src/`) is the one going forward, and the
-  Python reader (`reader/teamfloor/`) stays as the reference until it is retired. Both are written
-  and tested against a fake Jira. It has not yet run in Azure or against
-  a real Jira: it needs factories that report their state
-  ([opal#171](https://github.com/sgvirtzman-ux/opal/issues/171)).
+- **The reader** is ported from Python to C# ([#10](https://github.com/sgvirtzman-ux/opal-team-floor/issues/10)).
+  The C# reader (`reader/src/`) is the one going forward; the Python reader (`reader/teamfloor/`)
+  stays as the reference until it is retired. Both are tested against a fake Jira only: neither has
+  run in Azure or against a real Jira.
 - **The infrastructure** ([#4](https://github.com/sgvirtzman-ux/opal-team-floor/issues/4)) is written
   and compiles, but has not been deployed yet. See [infra/README.md](infra/README.md).
+- **Opal's side** is done: a factory can report its stage and job to its Jira ticket
+  ([opal#171](https://github.com/sgvirtzman-ux/opal/issues/171)). It is off until a factory's config
+  turns it on (`tracker.team_dashboard`).
+- **Next:** the first real deployment, with the Jira setup it needs (#4). After that, a per-factory
+  heartbeat ([#6](https://github.com/sgvirtzman-ux/opal-team-floor/issues/6)) and, optionally, instant
+  refresh ([#7](https://github.com/sgvirtzman-ux/opal-team-floor/issues/7)).
 
 ## Layout
 
@@ -33,7 +37,8 @@ reader/              the reader, which turns Jira into snapshot.json: the C# sol
                      and the Python reference (teamfloor/, function_app.py)
 infra/               Bicep for storage, the reader's App Service app and Key Vault, and deploy.py (see infra/README.md)
 fixtures/            sample data; team-snapshot.json is the team snapshot, format 1 (#1, §5)
-tests/               test_floor.py and the Opal contract it checks against; test_reader.py and its fake Jira
+tests/               test_floor.py and the Opal contract it checks against; test_reader.py and its fake Jira;
+                     test_infra.py
 tools/               opal-contract.py, which pins that contract from an Opal checkout
 ```
 
@@ -180,7 +185,7 @@ and checks the Blob store, which are skipped otherwise.
 motion, demo, alarm, sound, settings) with no browser; without `node`, those checks are skipped and
 the suite says so. CI (`.github/workflows/tests.yml`) runs it with `node` on every push to `main`
 and every pull request, and fails if the logic checks were skipped. CI also builds the C# reader
-(warnings are errors) and runs its tests.
+(warnings are errors) and runs its tests, the Python reader's and the infrastructure's.
 
 ## License
 
