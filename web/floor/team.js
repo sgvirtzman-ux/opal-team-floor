@@ -12,7 +12,8 @@
 
    A snapshot older than T.team.staleMs, by the server's own clock, means the
    reader has stopped: the poll fails, and the power goes out. A `reader_error`
-   is the reader saying it can't read Jira: a note, and the power stays on.
+   is the reader saying it can't read Jira: a note, and the power stays on. A
+   factory the reader marks `online: false` has only its own jobs dimmed.
 
    No drawing and no DOM: the file comes through read(), which gives
    { text, served, written } (the response's Date and Last-Modified, in ms or
@@ -32,7 +33,9 @@
     return at.toDateString() === new Date(nowMs).toDateString() ? time
       : `${at.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`
   }
-  const since = (when, nowMs) => (Number.isFinite(Date.parse(when)) ? ` since ${clock(Date.parse(when), nowMs)}` : '')
+  const timed = (word) => (when, nowMs) => (Number.isFinite(Date.parse(when)) ? ` ${word} ${clock(Date.parse(when), nowMs)}` : '')
+  const since = timed('since')
+  const at = timed('at')
 
   // ---- Factories --------------------------------------------------------------
 
@@ -103,9 +106,12 @@
       const known = Object.prototype.hasOwnProperty.call(D.CAUSES, job.cause)
       view.cause = { kind: known ? job.cause : 'unknown', text: known ? D.CAUSES[job.cause] : null, keyNeeded: false }
     }
-    // #6: a factory that has gone quiet. Its own jobs dim; everyone else's go on.
+    // #6: a factory that isn't running. Its own jobs dim; everyone else's go on. One that said it
+    // was stopping is "stopped at"; one that just went quiet is "offline since" its last word.
     const f = isObject(factories[entry.factory]) ? factories[entry.factory] : {}
-    view.offline = f.online === false ? `${entry.factory} offline${since(f.last_seen, nowMs)}` : null
+    view.offline = f.online !== false ? null
+      : f.stopped === true ? `${entry.factory} stopped${at(f.last_seen, nowMs)}`
+      : `${entry.factory} offline${since(f.last_seen, nowMs)}`
     return view
   }
 

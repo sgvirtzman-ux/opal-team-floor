@@ -21,4 +21,5 @@ web/snapshot.json
 # The deployment's own settings, and what infra/deploy.py builds.
 infra/*.bicepparam
 !infra/main.example.bicepparam
+!infra/factory-key.bicepparam
 infra/out/

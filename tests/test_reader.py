@@ -86,7 +86,7 @@ class TheSnapshot(ReaderCase):
         snap = self.stored(store)
         self.assertEqual(set(snap), {"format", "generated_at", "reader_error", "factories", "jobs", "skipped"})
         self.assertEqual((snap["format"], snap["generated_at"], snap["reader_error"]), (1, "2026-12-20T18:00:00Z", None))
-        self.assertEqual(snap["factories"], {n: {"last_seen": None, "online": None, "color": None} for n in ("alex", "sam")})
+        self.assertEqual(snap["factories"], {n: {"last_seen": None, "online": None, "color": None, "stopped": False} for n in ("alex", "sam")})
         self.assertEqual([(j["factory"], j["key"]) for j in snap["jobs"]], [("alex", "OPS-9"), ("sam", "PROJ-1"), ("sam", "PROJ-2")])
         first = snap["jobs"][1]
         self.assertEqual((first["summary"], first["status"], first["url"]), ("First thing", "Done", self.jira.site + "/browse/PROJ-1"))

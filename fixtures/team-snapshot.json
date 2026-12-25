@@ -6,12 +6,14 @@
     "alex": {
       "last_seen": null,
       "online": null,
-      "color": null
+      "color": null,
+      "stopped": false
     },
     "sam": {
       "last_seen": null,
       "online": null,
-      "color": null
+      "color": null,
+      "stopped": false
     }
   },
   "jobs": [

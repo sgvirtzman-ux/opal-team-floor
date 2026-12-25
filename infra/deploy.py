@@ -3,14 +3,15 @@
 
   infra/deploy.py pages -g <resource group>   turn on the static website and upload web/ under the secret path
   infra/deploy.py app   -g <resource group>   build the C# reader and deploy it
+  infra/deploy.py key   -g <resource group> <factory>   issue that factory's heartbeat key (--revoke takes it away)
 
-Both read the deployment's outputs (named `teamfloor` unless -n says otherwise), use your own `az login`, and
+All read the deployment's outputs (named `teamfloor` unless -n says otherwise), use your own `az login`, and
 need no storage key. `pages` takes the secret path from the FLOOR_TOKEN environment variable. With
 --remove-old it then deletes everything in the site that isn't under that path: the end of rotating the link.
 
 Standard library only; needs `az`, and `dotnet` for `app`. Works on Windows, macOS and Linux.
 """
-import argparse, json, os, re, shutil, subprocess, sys, time, urllib.request, zipfile
+import argparse, json, os, re, secrets, shutil, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -170,16 +171,53 @@ def app(a):
     print(f"The reader is up. Jira Automation rings {out['doorbellUrl']}")
 
 
+# ---- key -----------------------------------------------------------------------
+
+FACTORY_NAME = r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}"  # FactoryName.cs, in the reader
+
+
+def secret_name(factory):
+    """Where the reader looks for a factory's key (KeyVaultFactoryKeySource.cs): a secret's name takes only
+    letters, digits and dashes and ignores case, so the factory's name goes in as hex."""
+    return "factory-key-" + factory.encode("utf-8").hex()
+
+
+def key(a):
+    if not re.fullmatch(FACTORY_NAME, a.factory):
+        die("a factory's name is 1 to 40 letters, digits, spaces, dots, dashes and underscores, starting with a letter or digit")
+    out = outputs(a)
+    if "keyVault" not in out or "heartbeatUrl" not in out:
+        die(f"deployment {a.name} is from before heartbeats: run `az deployment group create` again (infra/README.md), then this")
+    # A revoked key is a disabled secret. It is overwritten too, so the old key is in no current version.
+    value = secrets.token_urlsafe(32)
+    settings = dict(FACTORY_KEY_VAULT=out["keyVault"], FACTORY_KEY_FACTORY=a.factory, FACTORY_KEY_SECRET=secret_name(a.factory),
+                    FACTORY_KEY=value, FACTORY_KEY_ENABLED="false" if a.revoke else "true")
+    os.environ.update(settings)  # factory-key.bicepparam reads them: the key is in no file and on no command line
+    try:
+        az("deployment", "group", "create", "-g", a.resource_group, "-n", f"{a.name}-factory-key", "-p", str(REPO / "infra" / "factory-key.bicepparam"))
+    finally:
+        for name in settings:
+            os.environ.pop(name, None)
+    if a.revoke:
+        print(f"{a.factory}'s key is revoked. The reader turns it away within two minutes; the other factories aren't affected.")
+        return
+    print(f"{a.factory}'s heartbeat key, shown this once (issuing another replaces it):\n\n  {value}\n\n"
+          f"Its factory sends heartbeats to {out['heartbeatUrl']}\nwith that key in an x-api-key header. The reader takes it within two minutes.")
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(required=True)
-    for name, fn in (("pages", pages), ("app", app)):
+    for name, fn in (("pages", pages), ("app", app), ("key", key)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         p.add_argument("-g", "--resource-group", required=True)
         p.add_argument("-n", "--name", default="teamfloor", help="the deployment's name (default: teamfloor)")
         if name == "pages":
             p.add_argument("--remove-old", action="store_true", help="then delete everything that isn't under FLOOR_TOKEN")
+        if name == "key":
+            p.add_argument("factory", help="the factory's name, as its jobs give it")
+            p.add_argument("--revoke", action="store_true", help="take the factory's key away instead of issuing one")
     a = parser.parse_args(argv)
     a.fn(a)
 

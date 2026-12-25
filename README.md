@@ -25,9 +25,12 @@ What it is not:
 - **Opal's side** is done: a factory can report its stage and job to its Jira ticket
   ([opal#171](https://github.com/sgvirtzman-ux/opal/issues/171)). It is off until a factory's config
   turns it on (`tracker.team_dashboard`).
-- **Next:** the first real deployment, with the Jira setup it needs (#4). After that, a per-factory
-  heartbeat ([#6](https://github.com/sgvirtzman-ux/opal-team-floor/issues/6)) and, optionally, instant
-  refresh ([#7](https://github.com/sgvirtzman-ux/opal-team-floor/issues/7)).
+- **The heartbeat** ([#6](https://github.com/sgvirtzman-ux/opal-team-floor/issues/6)) is in the reader
+  and on the floor: a factory that stops shows as stopped or offline, and only its jobs dim. Like the
+  rest, it is tested here and has not run in Azure. Opal's side of it, sending the heartbeat, is not
+  built yet.
+- **Next:** the first real deployment, with the Jira setup it needs (#4). After that, optionally,
+  instant refresh ([#7](https://github.com/sgvirtzman-ux/opal-team-floor/issues/7)).
 
 ## Layout
 
@@ -96,8 +99,9 @@ Then open one of these:
   response's `Date` less its `Last-Modified`): the reader has stopped. So a snapshot written once
   with `--once` goes dark after 3 minutes, still showing what it last saw.
 - **A small note** says so when the reader can't read Jira (`reader_error`). The power stays on.
-- **A factory marked `online: false`** has its own jobs dimmed. Nothing writes that until
-  [#6](https://github.com/sgvirtzman-ux/opal-team-floor/issues/6).
+- **A factory that isn't running** has its own jobs dimmed, tagged "<name> stopped at 10:42" after
+  a clean stop, or "<name> offline since 10:42" when its heartbeat has been missing for 3 minutes.
+  Everyone else's jobs go on. A factory that has never sent a heartbeat is never dimmed.
 
 The URL sets how the page opens, as in Opal:
 
@@ -136,10 +140,13 @@ retired. Both follow the same rules:
   That second rule is a heartbeat: it lets the floor tell a quiet team from a dead reader by the
   snapshot's age. The C# reader's writes are conditional on the blob's ETag, so it never
   overwrites a newer snapshot.
+- **Who is online:** a factory may send `POST /heartbeat` each minute, with a key of its own. The
+  reader marks it offline 3 minutes after the last one, or at once when it says it is stopping. It
+  keeps what it heard in memory and in the snapshot, nowhere else. (The C# reader only.)
 - **When Jira fails:** the last snapshot stays up, with `reader_error` saying what kind of failure
   and since when. Rate limits and gateway errors (429, 502, 503, 504) are retried, waiting as long
   as Jira asks, up to 30 seconds; anything else waits for the next tick.
-- **Secrets:** the Jira token and the doorbell key are never logged or put in an error. Blob
+- **Secrets:** the Jira token, the doorbell key and the factories' keys are never logged or put in an error. Blob
   Storage is written with the app's managed identity, so there is no storage key or SAS.
 
 To run the C# reader once from a terminal, with no Azure, writing the snapshot to a file (settings

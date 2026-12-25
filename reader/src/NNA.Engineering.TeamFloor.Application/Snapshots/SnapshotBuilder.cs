@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using NNA.Engineering.TeamFloor.Application.Common.Models;
+using NNA.Engineering.TeamFloor.Application.Factories;
 using NNA.Engineering.TeamFloor.Domain.Snapshots;
 
 namespace NNA.Engineering.TeamFloor.Application.Snapshots;
@@ -33,9 +34,6 @@ public sealed partial class SnapshotBuilder
 
     /// <summary>A job without these isn't shown.</summary>
     public static IReadOnlyList<string> Required { get; } = ["factory", "job", "stage"];
-
-    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex NamePattern();      // a factory's name
 
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\z", RegexOptions.CultureInvariant)]
     private static partial Regex JobPattern();       // a job id, a repo
@@ -109,7 +107,7 @@ public sealed partial class SnapshotBuilder
     // The allowlist. Every field is read through a checker; a value of the wrong type or shape becomes null (or empty).
     private static JobDetails ReadJob(JsonElement p) => new(
         Format: SnapshotFormat.Property,
-        Factory: Text(p, "factory", NamePattern()),
+        Factory: Text(p, "factory", FactoryName.Pattern()),
         Updated: Text(p, "updated", TimePattern()),
         Job: Text(p, "job", JobPattern()),
         Repo: Text(p, "repo", JobPattern()),

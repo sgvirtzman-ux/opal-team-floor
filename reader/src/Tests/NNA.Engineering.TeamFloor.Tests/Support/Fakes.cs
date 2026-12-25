@@ -87,6 +87,24 @@ internal sealed class MemorySnapshotStore : ISnapshotStore
     private string ETag() => $"\"v{_version}\"";
 }
 
+/// <summary>The factories' keys, as whatever the test last set; counts the reads and can be made to fail.</summary>
+internal sealed class FakeKeySource : IFactoryKeySource
+{
+    public Dictionary<string, string> Keys { get; } = new(StringComparer.Ordinal);
+
+    public int Reads { get; private set; }
+
+    public string? FailWith { get; set; }
+
+    public Task<IReadOnlyDictionary<string, string>> LoadAsync(CancellationToken cancellationToken)
+    {
+        Reads++;
+        return FailWith is { } failure
+            ? throw new FactoryKeysException(failure)
+            : Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>(Keys, StringComparer.Ordinal));
+    }
+}
+
 internal static class Settings
 {
     public static JiraOptions Jira(string site = TestData.Site, string token = TestData.Token, string stageField = "Factory stage")

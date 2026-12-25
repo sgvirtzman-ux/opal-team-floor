@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NNA.Engineering.TeamFloor.Application.Common.Interfaces;
 using NNA.Engineering.TeamFloor.Application.Common.Options;
+using NNA.Engineering.TeamFloor.Infrastructure.Factories;
 using NNA.Engineering.TeamFloor.Infrastructure.Jira;
 using NNA.Engineering.TeamFloor.Infrastructure.Options;
 using NNA.Engineering.TeamFloor.Infrastructure.Storage;
@@ -81,6 +82,34 @@ public static class ConfigureServices
             .BindSafely(configuration.GetSection(DoorbellOptions.Section))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<DoorbellOptions>, DoorbellOptionsValidator>();
+        return services;
+    }
+
+    /// <summary>
+    /// Where the factories' heartbeat keys come from, for the long-running host: Key Vault when
+    /// <c>Factories:KeyVaultUrl</c> is set, else the <c>Factories:Keys</c> settings.
+    /// </summary>
+    public static IServiceCollection AddFactoryKeys(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddOptions<FactoryOptions>()
+            .BindSafely(configuration.GetSection(FactoryOptions.Section))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<FactoryOptions>, FactoryOptionsValidator>();
+
+        var vault = configuration[$"{FactoryOptions.Section}:{nameof(FactoryOptions.KeyVaultUrl)}"];
+        if (string.IsNullOrWhiteSpace(vault))
+        {
+            services.AddSingleton<IFactoryKeySource, ConfiguredFactoryKeySource>();
+            return services;
+        }
+
+        services.AddSingleton<IFactoryKeySource>(provider =>
+        {
+            var factories = provider.GetRequiredService<IOptions<FactoryOptions>>().Value;
+            return new KeyVaultFactoryKeySource(KeyVaultFactoryKeySource.CreateClient(factories.KeyVaultUrl, new DefaultAzureCredential()));
+        });
         return services;
     }
 }

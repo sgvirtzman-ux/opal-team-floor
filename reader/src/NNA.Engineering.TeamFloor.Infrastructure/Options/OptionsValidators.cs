@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using NNA.Engineering.TeamFloor.Application.Common.Options;
+using NNA.Engineering.TeamFloor.Application.Factories;
+using NNA.Engineering.TeamFloor.Infrastructure.Factories;
 
 namespace NNA.Engineering.TeamFloor.Infrastructure.Options;
 
@@ -90,6 +92,7 @@ internal sealed class SnapshotOptionsValidator : IValidateOptions<SnapshotOption
         Range(failures, "Snapshot:DoneHideDays", options.DoneHideDays, 0, 365);
         Range(failures, "Snapshot:HeartbeatSeconds", options.HeartbeatSeconds, 10, 3600);
         Range(failures, "Snapshot:TickSeconds", options.TickSeconds, 1, 3600);
+        Range(failures, "Snapshot:OfflineAfterSeconds", options.OfflineAfterSeconds, 30, 86400);
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 
@@ -121,6 +124,33 @@ internal sealed class DoorbellOptionsValidator : IValidateOptions<DoorbellOption
         else if (options.Key.Length < MinimumKeyLength)
         {
             failures.Add($"Doorbell:Key must be at least {MinimumKeyLength} characters");
+        }
+
+        return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+}
+
+internal sealed class FactoryOptionsValidator : IValidateOptions<FactoryOptions>
+{
+    public ValidateOptionsResult Validate(string? name, FactoryOptions options)
+    {
+        var failures = new List<string>();
+        SnapshotOptionsValidator.Range(failures, "Factories:KeyRefreshSeconds", options.KeyRefreshSeconds, 10, 3600);
+        if (!string.IsNullOrWhiteSpace(options.KeyVaultUrl)
+            && (!Uri.TryCreate(options.KeyVaultUrl, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps))
+        {
+            failures.Add("Factories:KeyVaultUrl must be an https:// address");
+        }
+
+        // By count, not by name: a setting's name is whatever someone typed.
+        if (options.Keys.Keys.Any(factory => !FactoryName.IsValid(factory)))
+        {
+            failures.Add("Factories:Keys has a name that isn't a factory's name");
+        }
+
+        if (options.Keys.Values.Any(key => string.IsNullOrWhiteSpace(key) || key.Length < KeyVaultFactoryKeySource.MinimumKeyLength))
+        {
+            failures.Add($"Factories:Keys must each be at least {KeyVaultFactoryKeySource.MinimumKeyLength} characters");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

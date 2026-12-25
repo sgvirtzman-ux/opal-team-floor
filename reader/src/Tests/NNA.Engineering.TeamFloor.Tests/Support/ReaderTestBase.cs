@@ -4,8 +4,10 @@ using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NNA.Engineering.TeamFloor.Application.Common.Options;
+using NNA.Engineering.TeamFloor.Application.Factories;
 using NNA.Engineering.TeamFloor.Application.Snapshots;
 using NNA.Engineering.TeamFloor.Application.Snapshots.RebuildSnapshot;
+using NNA.Engineering.TeamFloor.Domain.Snapshots;
 using NNA.Engineering.TeamFloor.Infrastructure.Jira;
 using NNA.Engineering.TeamFloor.Infrastructure.Options;
 
@@ -27,6 +29,9 @@ public abstract class ReaderTestBase
 
     internal RebuildTracker Tracker { get; } = new();
 
+    /// <summary>What the reader has heard from the factories. A new one is a reader that has just started.</summary>
+    internal FactoryRegistry Factories { get; set; } = new();
+
     internal JiraClient Client(JiraOptions? jira = null, int doneHideDays = 7)
         => new(
             new StubHttpClientFactory(Jira.Handler(), jira?.Site ?? TestData.Site),
@@ -40,6 +45,7 @@ public abstract class ReaderTestBase
             store,
             new SnapshotBuilder(),
             Tracker,
+            Factories,
             Options.Create(new SnapshotOptions()),
             Time,
             new FakeLogger<RebuildSnapshotHandler>(Logs));
@@ -49,6 +55,10 @@ public abstract class ReaderTestBase
         Time.SetUtcNow(now ?? TestData.Now);
         return Handler(store, jira).RebuildAsync(new RebuildSnapshot(Time.GetUtcNow(), RebuildTrigger.Tick), CancellationToken.None);
     }
+
+    /// <summary>A heartbeat, as the handler behind <c>POST /heartbeat</c> notes it.</summary>
+    internal bool Beat(string factory, DateTimeOffset at, bool stopped = false)
+        => Factories.Record(factory, new FactoryHeartbeat(at, stopped), TimeSpan.FromSeconds(new SnapshotOptions().OfflineAfterSeconds));
 
     internal static JsonObject Stored(MemorySnapshotStore store)
         => JsonNode.Parse(store.Data ?? throw new InvalidOperationException("nothing stored"))!.AsObject();

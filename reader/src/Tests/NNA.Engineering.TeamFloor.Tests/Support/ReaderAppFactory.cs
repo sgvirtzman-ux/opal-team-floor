@@ -1,8 +1,12 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using NNA.Engineering.TeamFloor.Application.Common.Interfaces;
 using NNA.Engineering.TeamFloor.Application.Common.Models;
 
@@ -14,6 +18,8 @@ namespace NNA.Engineering.TeamFloor.Tests.Support;
 internal sealed class ReaderAppFactory(Dictionary<string, string?>? overrides = null, bool fakeJira = true) : WebApplicationFactory<Program>
 {
     public const string DoorbellKey = "test-doorbell-key-0123456789";
+    public const string AlexKey = "SENTINEL-alex-key-0123456789";
+    public const string SamKey = "SENTINEL-sam-key-9876543210";
 
     public CountingJira Jira { get; } = new();
 
@@ -33,6 +39,8 @@ internal sealed class ReaderAppFactory(Dictionary<string, string?>? overrides = 
             ["Doorbell:Key"] = DoorbellKey,
             ["Doorbell:DelaySeconds"] = "0.3",
             ["Snapshot:TickSeconds"] = "3600",
+            ["Factories:Keys:alex"] = AlexKey,
+            ["Factories:Keys:sam"] = SamKey,
         };
         foreach (var (key, value) in overrides ?? [])
         {
@@ -45,6 +53,7 @@ internal sealed class ReaderAppFactory(Dictionary<string, string?>? overrides = 
             builder.UseSetting(key, value);
         }
 
+        builder.ConfigureLogging(logging => logging.AddFakeLogging());
         builder.ConfigureTestServices(services =>
         {
             if (fakeJira)
@@ -68,6 +77,26 @@ internal sealed class ReaderAppFactory(Dictionary<string, string?>? overrides = 
 
         return request;
     }
+
+    /// <summary>A heartbeat as a factory would send it; <paramref name="body"/> replaces the usual one.</summary>
+    public static HttpRequestMessage Beat(string factory = "alex", string? key = AlexKey, bool stopped = false, string? body = null)
+    {
+        body ??= new JsonObject { ["factory"] = factory, ["format"] = 1, ["at"] = "2026-12-20T18:00:00Z", ["stopped"] = stopped }.ToJsonString();
+        var request = new HttpRequestMessage(HttpMethod.Post, "/heartbeat") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        if (key is not null)
+        {
+            request.Headers.Add("x-api-key", key);
+        }
+
+        return request;
+    }
+
+    /// <summary>What the stored snapshot says of a factory, or null while it says nothing.</summary>
+    public JsonNode? Factory(string name)
+        => Store.Data is { } data ? JsonNode.Parse(data)?["factories"]?[name] : null;
+
+    public string AllLogText()
+        => string.Join("\n", Services.GetFakeLogCollector().GetSnapshot().Select(r => r.Message + " " + r.Exception));
 
     public static async Task WaitUntilAsync(Func<bool> condition, string what, int seconds = 30)
     {
@@ -104,6 +133,13 @@ internal sealed class CountingJira : IJiraClient
 
     public Exception? ThrowNext { get; set; }
 
+    /// <summary>What every search finds.</summary>
+    public IReadOnlyList<FactoryTicket> Tickets { get; set; } = [];
+
+    /// <summary>One ticket with a job of this factory's.</summary>
+    public static FactoryTicket Ticket(string key, string factory)
+        => new(key, "a summary", "In Progress", JsonSerializer.SerializeToElement(TestData.Prop(factory)));
+
     public async Task<IReadOnlyList<FactoryTicket>> SearchAsync(CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _calls);
@@ -123,7 +159,7 @@ internal sealed class CountingJira : IJiraClient
             }
 
             await (Hold?.Task ?? Task.Delay(50, cancellationToken)).WaitAsync(cancellationToken);
-            return [];
+            return Tickets;
         }
         finally
         {

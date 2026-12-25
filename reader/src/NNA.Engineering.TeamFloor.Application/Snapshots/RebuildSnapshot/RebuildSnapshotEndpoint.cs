@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using NNA.Engineering.TeamFloor.Application.Common.Endpoints;
 using NNA.Engineering.TeamFloor.Application.Common.Options;
+using NNA.Engineering.TeamFloor.Application.Common.Security;
 using Wolverine;
 
 namespace NNA.Engineering.TeamFloor.Application.Snapshots.RebuildSnapshot;
@@ -16,8 +17,6 @@ namespace NNA.Engineering.TeamFloor.Application.Snapshots.RebuildSnapshot;
 /// </summary>
 internal sealed class RebuildSnapshotEndpoint : IEndpoint
 {
-    public const string KeyHeader = "x-api-key";
-
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapPost("doorbell", RingAsync)
@@ -32,7 +31,7 @@ internal sealed class RebuildSnapshotEndpoint : IEndpoint
         IOptions<DoorbellOptions> options,
         TimeProvider time)
     {
-        if (!DoorbellKey.Matches(request.Headers[KeyHeader], options.Value.Key))
+        if (!ApiKey.Matches(request.Headers[ApiKey.Header], options.Value.Key))
         {
             return TypedResults.Unauthorized();
         }
