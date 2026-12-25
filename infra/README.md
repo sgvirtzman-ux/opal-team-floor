@@ -8,10 +8,10 @@ and `deploy.py` is tested against a stand-in for `az`; the first real deployment
 | --- | --- |
 | Storage account | The static website: the pages and `snapshot.json`. It takes no keys and no SAS, and its container can't be listed. |
 | App Service app | The reader, on your plan, with an identity of its own. |
-| Key Vault | The Jira token and the doorbell key. The reader may read those two secrets and nothing else. |
+| Key Vault | The Jira token, the doorbell key and, once issued, each factory's heartbeat key. The reader may read its secrets and change none. |
 | Application Insights and its workspace | The reader's logs, 30 days, capped at about 5 GB a month. |
 
-The reader's identity can write to the `$web` container and nowhere else. The push for
+The reader's identity can write to the `$web` container and nowhere else, and read the vault's secrets. The push for
 [#7](https://github.com/sgvirtzman-ux/opal-team-floor/issues/7) (Web PubSub) isn't here: it comes with
 the code that uses it.
 
@@ -63,6 +63,31 @@ Run step 3 again to change a setting. `FLOOR_TOKEN` is needed every time; leave 
 `DOORBELL_KEY` unset to keep the ones in Key Vault. Run step 4 again after a change to the code or the
 pages.
 
+## Factory heartbeats
+
+A factory that sends heartbeats shows on the floor as stopped or offline when it stops running, instead
+of as a set of stuck jobs ([#6](https://github.com/sgvirtzman-ux/opal-team-floor/issues/6)). Each factory
+has a key of its own, so one can be taken away without touching the others. To issue one:
+
+```bash
+python3 infra/deploy.py key -g <group> <factory>
+```
+
+`<factory>` is the factory's name as its jobs give it (quote it if it has a space). The command prints
+the key once, and the address heartbeats go to. Give both to the factory's owner, somewhere private:
+the factory sends the key in an `x-api-key` header. Running it again for the same factory replaces the
+key. To take one away:
+
+```bash
+python3 infra/deploy.py key -g <group> <factory> --revoke
+```
+
+Either takes effect within two minutes, with no restart. Each key is a Key Vault secret named
+`factory-key-<the name in hex>`, tagged with the factory's name; disabling one in the portal revokes it
+just the same. The command needs the rights the deployment needed, and nothing in Key Vault's own roles.
+
+A factory with no key simply has no heartbeat: its jobs show as before, never dimmed.
+
 ## For the Jira admin
 
 1. **The "Factory stage" field,** as Opal's INSTALL.md describes under `team_dashboard`.
@@ -89,7 +114,8 @@ afterwards. `pages` says so when it finds one: run it again with `--remove-old`.
 ## Rough cost
 
 About a dollar or two a month, as an estimate from list prices and not a quote: storage is a write or two
-a minute plus a read every 10 seconds per screen, Key Vault is a handful of reads a day, and the logs stay
+a minute plus a read every 10 seconds per screen, Key Vault is a read every two minutes while factories
+are sending heartbeats (a few cents a month), and the logs stay
 inside Application Insights' free allowance. The reader adds no compute charge, since the plan is already
 paid for, but it does use some of the plan's memory and CPU.
 
@@ -102,5 +128,10 @@ paid for, but it does use some of the plan's memory and CPU.
   minutes.
 - **The floor says "The team reader has stopped".** The reader is down or can't write; see
   [reader/README.md](../reader/README.md#debugging).
+- **A factory's heartbeat gets a 401.** The key isn't that factory's: it was mistyped, replaced or revoked,
+  or the name in the heartbeat isn't the name the key was issued for, letter for letter. A key issued less
+  than two minutes ago may not count yet.
+- **A factory's heartbeat gets a 503,** and the reader's log says `Factory keys not read`. The reader can't
+  read the vault: the log names the status. A role assigned minutes ago may not have taken effect yet.
 - **A policy refuses the deployment.** Some organizations require private endpoints, purge protection or
   tags. `tags` is a parameter; the others need a change here.

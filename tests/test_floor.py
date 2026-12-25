@@ -1368,7 +1368,7 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
     job: { format: 1, factory, updated: iso(NOW), job: id, repo: 'web', kind: 'code', stage, round: 1, round_limit: 3, risk: 'low', surfaces: [], gate: null, reviews: {}, cause: null,
       cost_usd: 1.5, tokens: null, started: iso(NOW - 3600000), ended: null, pr_url: null, ...extra }, ...top })
   const snap = (jobs, extra = {}) => ({ format: 1, generated_at: iso(NOW), reader_error: null,
-    factories: Object.fromEntries(jobs.map((j) => [j.factory, { last_seen: null, online: null, color: null }])), jobs, skipped: { unknown_format: 0, no_property: 0, invalid: 0 }, ...extra })
+    factories: Object.fromEntries(jobs.map((j) => [j.factory, { last_seen: null, online: null, color: null, stopped: false }])), jobs, skipped: { unknown_format: 0, no_property: 0, invalid: 0 }, ...extra })
   const team = (raw, opts = {}) => {
     const io = { raw, served: NOW, age: 5000, fail: null, clock: NOW }
     io.store = OW.team.createStore({ now: () => io.clock, isColor: (c) => /^#[0-9a-f]{6}$/.test(c), ...opts,
@@ -1435,6 +1435,10 @@ const put = (io, id, stage, extra) => { io.files['jobs/' + id + '/job.json'] = j
   r = await team(snap([entry('alex', 'P-1', '001-a', 'build'), entry('sam', 'P-2', '001-a', 'build')], { factories: { alex: { online: false, last_seen: iso(NOW - 600000), color: '#123456' }, sam: { online: true, color: 'url(x)' } } })).store.poll()
   check('team: an offline factory marks its own jobs only, and the power stays on', r.ok && /^alex offline since \S/.test(r.snapshot.jobs[0].offline) && r.snapshot.jobs[1].offline === null, r.snapshot.jobs)
   check('team: a factory\'s own color is used when it is a color', r.snapshot.jobs[0].repoColor === '#123456' && T.repoColors.includes(r.snapshot.jobs[1].repoColor))
+  const quiet = await team(snap([entry('alex', 'P-1', '001-a', 'build'), entry('sam', 'P-2', '001-a', 'build'), entry('kim', 'P-3', '001-a', 'build')],
+    { factories: { alex: { online: false, stopped: true, last_seen: iso(NOW - 600000) }, sam: { online: null, stopped: false, last_seen: null }, kim: { online: true, stopped: true, last_seen: iso(NOW) } } })).store.poll()
+  check('team: a factory that said it was stopping is "stopped at", not "offline since"', quiet.ok && /^alex stopped at \S/.test(quiet.snapshot.jobs.find((v) => v.factory === 'alex').offline), quiet.snapshot.jobs.map((v) => v.offline))
+  check('team: a factory never heard from isn\'t offline, and online wins over a stale stopped', quiet.snapshot.jobs.filter((v) => v.factory !== 'alex').every((v) => v.offline === null))
   const crowd = Object.fromEntries('abcdefghij'.split('').map((n) => [n, {}]))
   const all = OW.team.factoryColors(crowd, () => false)
   check('team: past the palette and the docks, factories still get a color, and boats a plain dock', all.size === 10 && new Set([...all.values()].slice(0, 8)).size === 8

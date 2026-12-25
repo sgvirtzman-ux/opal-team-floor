@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NNA.Engineering.TeamFloor.Application.Common.Behaviours;
 using NNA.Engineering.TeamFloor.Application.Common.Endpoints;
+using NNA.Engineering.TeamFloor.Application.Factories;
 using NNA.Engineering.TeamFloor.Application.Snapshots;
 using NNA.Engineering.TeamFloor.Application.Snapshots.RebuildSnapshot;
 using Wolverine;
@@ -17,6 +18,8 @@ public static class ConfigureServices
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<SnapshotBuilder>();
         services.AddSingleton<RebuildTracker>();
+        services.AddSingleton<FactoryRegistry>();
+        services.AddSingleton<FactoryKeys>();
         services.AddEndpoints();
         return services;
     }

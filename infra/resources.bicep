@@ -63,7 +63,7 @@ resource web 'Microsoft.Storage/storageAccounts/blobServices/containers@2024-01-
   properties: { publicAccess: 'None' }
 }
 
-// ---- Key Vault: the Jira token and the doorbell key ---------------------------
+// ---- Key Vault: the Jira token, the doorbell key and, later, each factory's key --
 
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   name: take('${compactName}-${suffix}', 24)
@@ -168,7 +168,7 @@ resource noFtpPassword 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2
   properties: { allow: false }
 }
 
-// Written after the roles below, so the Key Vault references have a chance to resolve the first time.
+// Written after the secrets and the roles below, so the Key Vault references have a chance to resolve the first time.
 resource readerSettings 'Microsoft.Web/sites/config@2024-11-01' = {
   parent: reader
   name: 'appsettings'
@@ -181,11 +181,13 @@ resource readerSettings 'Microsoft.Web/sites/config@2024-11-01' = {
     Jira__StageField: jiraStageField
     Jira__Token: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=${jiraTokenRef.name})'
     Doorbell__Key: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=${doorbellKeyRef.name})'
+    // Not a secret, and not a reference: the reader reads each factory's heartbeat key from the vault itself.
+    Factories__KeyVaultUrl: vault.properties.vaultUri
     Blob__AccountUrl: 'https://${storage.name}.blob.${environment().suffixes.storage}'
     Blob__Container: web.name
     Blob__Prefix: token
   }
-  dependsOn: [readerReadsJiraToken, readerReadsDoorbellKey, readerWritesWeb]
+  dependsOn: [jiraTokenSecret, doorbellKeySecret, readerReadsVault, readerWritesWeb]
 }
 
 // ---- Who may do what -------------------------------------------------------------------
@@ -200,26 +202,17 @@ resource readerWritesWeb 'Microsoft.Authorization/roleAssignments@2022-04-01' = 
   }
 }
 
-resource readerReadsJiraToken 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: jiraTokenRef
-  name: guid(jiraTokenRef.id, reader.id, roles.keyVaultSecretsUser)
+// Secrets User is read-only, and on the whole vault: besides the two secrets above, the reader reads one
+// secret per factory, its heartbeat key (#6), and those are made later, by infra/deploy.py key. The vault
+// holds nothing that isn't the reader's.
+resource readerReadsVault 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: vault
+  name: guid(vault.id, reader.id, roles.keyVaultSecretsUser)
   properties: {
     principalId: reader.identity.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.keyVaultSecretsUser)
   }
-  dependsOn: [jiraTokenSecret]
-}
-
-resource readerReadsDoorbellKey 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: doorbellKeyRef
-  name: guid(doorbellKeyRef.id, reader.id, roles.keyVaultSecretsUser)
-  properties: {
-    principalId: reader.identity.principalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.keyVaultSecretsUser)
-  }
-  dependsOn: [doorbellKeySecret]
 }
 
 resource uploaderWritesWeb 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(uploaderObjectId)) {
@@ -236,3 +229,5 @@ output storageAccount string = storage.name
 output siteUrl string = storage.properties.primaryEndpoints.web
 output readerApp string = reader.name
 output doorbellUrl string = 'https://${reader.properties.defaultHostName}/doorbell'
+output heartbeatUrl string = 'https://${reader.properties.defaultHostName}/heartbeat'
+output keyVault string = vault.name

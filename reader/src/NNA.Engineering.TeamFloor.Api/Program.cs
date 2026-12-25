@@ -15,7 +15,7 @@ if (args.Contains(RunOnce.Switch))
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.ConfigureApplication().AddRebuildJob();
-builder.Services.ConfigureInfrastructure(builder.Configuration).AddDoorbellOptions(builder.Configuration);
+builder.Services.ConfigureInfrastructure(builder.Configuration).AddDoorbellOptions(builder.Configuration).AddFactoryKeys(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
 

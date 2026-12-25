@@ -98,7 +98,7 @@ def build(issues, site, now_iso):
         if key is None or any(job[f] is None for f in REQUIRED):
             skipped["invalid"] += 1
             continue
-        factories.setdefault(job["factory"], {"last_seen": None, "online": None, "color": None})
+        factories.setdefault(job["factory"], {"last_seen": None, "online": None, "color": None, "stopped": False})
         status = issue.get("status")
         jobs.append({
             "factory": job["factory"], "key": key, "summary": _clean_summary(issue.get("summary")),

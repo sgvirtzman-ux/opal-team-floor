@@ -15,6 +15,9 @@ public enum RebuildTrigger
 
     /// <summary>The periodic timer: catches anything a lost ring missed, and keeps the snapshot fresh.</summary>
     Tick,
+
+    /// <summary>A factory's heartbeat changed what the floor shows: it started, stopped or came back.</summary>
+    Heartbeat,
 }
 
 /// <summary>What one rebuild did.</summary>

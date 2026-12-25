@@ -91,6 +91,12 @@ output readerApp string = resources.outputs.readerApp
 @description('Where Jira Automation rings.')
 output doorbellUrl string = resources.outputs.doorbellUrl
 
+@description('Where a factory sends its heartbeat, with its own key. infra/deploy.py key issues one.')
+output heartbeatUrl string = resources.outputs.heartbeatUrl
+
+@description('The Key Vault holding the Jira token, the doorbell key and each factory\'s heartbeat key.')
+output keyVault string = resources.outputs.keyVault
+
 @description('The plan\'s OS, as this deployment read it.')
 output planOs string = (plan.properties.?reserved ?? false) ? 'Linux' : 'Windows'
 

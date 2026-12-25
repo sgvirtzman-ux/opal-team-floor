@@ -27,7 +27,7 @@ public sealed class SnapshotBuilderTests : ReaderTestBase
         Assert.Equal("2026-12-20T18:00:00Z", (string)snap["generated_at"]!);
         Assert.Null(snap["reader_error"]);
         Assert.True(JsonNode.DeepEquals(
-            JsonNode.Parse("""{"alex":{"last_seen":null,"online":null,"color":null},"sam":{"last_seen":null,"online":null,"color":null}}"""),
+            JsonNode.Parse("""{"alex":{"last_seen":null,"online":null,"color":null,"stopped":false},"sam":{"last_seen":null,"online":null,"color":null,"stopped":false}}"""),
             snap["factories"]));
         var jobs = snap["jobs"]!.AsArray();
         Assert.Equal(["alex OPS-9", "sam PROJ-1", "sam PROJ-2"], jobs.Select(j => $"{j!["factory"]} {j["key"]}"));

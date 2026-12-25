@@ -72,6 +72,80 @@ public sealed class TeamSnapshotTests
         Assert.False(a.HasSameContentAs(TeamSnapshot.Empty(Now)));
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(180, true)]
+    [InlineData(181, false)]
+    [InlineData(-30, true)]  // heard "in the future": another instance's clock is a little ahead
+    public void A_factory_is_online_for_three_minutes_after_its_last_word(int secondsAgo, bool online)
+    {
+        var heard = new Dictionary<string, FactoryHeartbeat> { ["sam"] = new(Now.AddSeconds(-secondsAgo), Stopped: false) };
+
+        var status = Floor().WithLiveness(heard, TimeSpan.FromMinutes(3), Now).Factories["sam"];
+
+        Assert.Equal(new FactoryStatus(Now.AddSeconds(-secondsAgo), online, null), status);
+    }
+
+    [Fact]
+    public void A_stopped_factory_is_offline_however_recent_and_one_never_heard_from_is_unknown()
+    {
+        var heard = new Dictionary<string, FactoryHeartbeat> { ["sam"] = new(Now, Stopped: true), ["kim"] = new(Now, Stopped: false) };
+
+        var marked = Floor().WithLiveness(heard, TimeSpan.FromMinutes(3), Now);
+
+        Assert.Equal(new FactoryStatus(Now, false, null, Stopped: true), marked.Factories["sam"]);
+        Assert.Equal(FactoryStatus.Unknown, marked.Factories["ana"]);
+        Assert.Equal(["ana", "sam"], marked.Factories.Keys);  // kim has no job: not listed
+    }
+
+    [Fact]
+    public void Liveness_is_worked_out_afresh_each_time_and_keeps_a_factorys_color()
+    {
+        var floor = Floor();
+        var colored = floor with { Factories = new Dictionary<string, FactoryStatus> { ["ana"] = new(Now, true, "#123456"), ["sam"] = new(Now, false, null, Stopped: true) } };
+
+        var marked = colored.WithLiveness(new Dictionary<string, FactoryHeartbeat>(), TimeSpan.FromMinutes(3), Now);
+
+        Assert.Equal(new FactoryStatus(null, null, "#123456"), marked.Factories["ana"]);
+        Assert.Equal(FactoryStatus.Unknown, marked.Factories["sam"]);
+        Assert.Same(floor.Jobs, marked.Jobs);
+    }
+
+    [Fact]
+    public void Its_heartbeats_are_the_factories_with_a_last_seen()
+    {
+        var stored = Floor() with
+        {
+            Factories = new Dictionary<string, FactoryStatus>
+            {
+                ["ana"] = new(Now, true, null),
+                ["sam"] = new(Now.AddMinutes(-9), false, null, Stopped: true),
+                ["kim"] = FactoryStatus.Unknown,
+                ["lee"] = new(default(DateTimeOffset), true, null),  // a stored time that wasn't one
+                ["pat"] = null!,
+            },
+        };
+
+        Assert.Equal(
+            [new("ana", new FactoryHeartbeat(Now, false)), new("sam", new FactoryHeartbeat(Now.AddMinutes(-9), true))],
+            stored.Heartbeats().OrderBy(h => h.Key).ToArray());
+        Assert.Empty((stored with { Factories = null! }).Heartbeats());
+    }
+
+    [Fact]
+    public void A_change_in_who_is_online_is_a_change()
+    {
+        var floor = Floor();
+        var online = floor.WithLiveness(new Dictionary<string, FactoryHeartbeat> { ["sam"] = new(Now, false) }, TimeSpan.FromMinutes(3), Now);
+
+        Assert.False(floor.HasSameContentAs(online));
+        Assert.True(online.HasSameContentAs(online.WithLiveness(new Dictionary<string, FactoryHeartbeat> { ["sam"] = new(Now, false) }, TimeSpan.FromMinutes(3), Now.AddMinutes(1))));
+        Assert.False(online.HasSameContentAs(online.WithLiveness(new Dictionary<string, FactoryHeartbeat> { ["sam"] = new(Now, false) }, TimeSpan.FromMinutes(3), Now.AddMinutes(4))));
+    }
+
+    private static TeamSnapshot Floor()
+        => TeamSnapshot.Create([Job("sam", "PROJ-1"), Job("ana", "PROJ-2")], SkippedCounts.None, Now);
+
     private static TeamJob Job(string factory, string key, string[]? surfaces = null, string? review = null, string stage = "build")
         => new(
             factory,

@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using NNA.Engineering.TeamFloor.Application.Common.Interfaces;
 using NNA.Engineering.TeamFloor.Application.Common.Options;
 using NNA.Engineering.TeamFloor.Infrastructure;
+using NNA.Engineering.TeamFloor.Infrastructure.Factories;
 using NNA.Engineering.TeamFloor.Infrastructure.Options;
 using NNA.Engineering.TeamFloor.Infrastructure.Storage;
 using NNA.Engineering.TeamFloor.Tests.Support;
@@ -36,6 +38,11 @@ public sealed class OptionsValidationTests
         { "Snapshot:DoneHideDays", "366" },
         { "Snapshot:HeartbeatSeconds", "1" },
         { "Snapshot:TickSeconds", "0" },
+        { "Snapshot:OfflineAfterSeconds", "5" },
+        { "Factories:KeyRefreshSeconds", "1" },
+        { "Factories:KeyRefreshSeconds", "often" },
+        { "Factories:KeyVaultUrl", "http://teamfloor.vault.azure.net" },
+        { "Factories:KeyVaultUrl", "teamfloor" },
         { "Doorbell:DelaySeconds", "60" },
         { "Doorbell:Key", "" },
         { "Doorbell:Key", "short" },
@@ -59,7 +66,11 @@ public sealed class OptionsValidationTests
         Assert.Equal("https://team.atlassian.net", jira.Site);
         Assert.Equal(["PROJ", "OPS"], jira.Projects);
         Assert.Equal("opal.factory.job", jira.PropertyKey);
-        Assert.Equal((7, 50, 60), (snapshot.DoneHideDays, snapshot.HeartbeatSeconds, snapshot.TickSeconds));
+        Assert.Equal((7, 50, 60, 180), (snapshot.DoneHideDays, snapshot.HeartbeatSeconds, snapshot.TickSeconds, snapshot.OfflineAfterSeconds));
+        var factories = services.GetRequiredService<IOptions<FactoryOptions>>().Value;
+        Assert.Equal((string.Empty, 120), (factories.KeyVaultUrl, factories.KeyRefreshSeconds));
+        Assert.Empty(factories.Keys);
+        Assert.IsType<ConfiguredFactoryKeySource>(services.GetRequiredService<IFactoryKeySource>());
         Assert.Equal(2, doorbell.DelaySeconds);
         Assert.Equal("$web", blob.Container);
         Assert.Equal("abc/snapshot.json", BlobSnapshotStore.BlobName(blob.Prefix));
@@ -80,7 +91,40 @@ public sealed class OptionsValidationTests
         var settings = new Dictionary<string, string?>(Good) { ["Blob:AccountUrl"] = null, ["Blob:Prefix"] = null, ["Snapshot:OutFile"] = "snapshot.json" };
         using var services = Build(settings);
 
-        Assert.IsType<FileSnapshotStore>(services.GetRequiredService<NNA.Engineering.TeamFloor.Application.Common.Interfaces.ISnapshotStore>());
+        Assert.IsType<FileSnapshotStore>(services.GetRequiredService<ISnapshotStore>());
+    }
+
+    [Fact]
+    public async Task Without_a_vault_the_factory_keys_come_from_settings_with_their_names_as_typed()
+    {
+        var settings = new Dictionary<string, string?>(Good) { ["Factories:Keys:alex"] = "a-key-for-alex-000000", ["Factories:Keys:Team A.1"] = "a-key-for-team-a-0000" };
+        using var services = Build(settings);
+
+        var keys = await services.GetRequiredService<IFactoryKeySource>().LoadAsync(CancellationToken.None);
+
+        Assert.Equal(new Dictionary<string, string> { ["alex"] = "a-key-for-alex-000000", ["Team A.1"] = "a-key-for-team-a-0000" }, keys);
+    }
+
+    [Fact]
+    public void With_a_vault_the_factory_keys_come_from_it()
+    {
+        using var services = Build(new Dictionary<string, string?>(Good) { ["Factories:KeyVaultUrl"] = "https://teamfloor.vault.azure.net/" });
+
+        Assert.IsType<KeyVaultFactoryKeySource>(services.GetRequiredService<IFactoryKeySource>());
+    }
+
+    [Theory]
+    [InlineData("Factories:Keys:alex", "SENTINEL-short")]
+    [InlineData("Factories:Keys:al/ex", "SENTINEL-a-key-long-enough")]
+    public void A_bad_factory_key_is_refused_without_showing_it(string name, string value)
+    {
+        using var services = Build(new Dictionary<string, string?>(Good) { [name] = value });
+
+        var error = Record.Exception(() => services.GetRequiredService<IOptions<FactoryOptions>>().Value);
+
+        Assert.NotNull(error);
+        Assert.Contains("Factories:Keys", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("SENTINEL", error.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -104,7 +148,7 @@ public sealed class OptionsValidationTests
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection();
-        services.ConfigureInfrastructure(configuration).AddDoorbellOptions(configuration);
+        services.ConfigureInfrastructure(configuration).AddDoorbellOptions(configuration).AddFactoryKeys(configuration);
         return services.BuildServiceProvider();
     }
 
@@ -114,5 +158,6 @@ public sealed class OptionsValidationTests
         _ = services.GetRequiredService<IOptions<SnapshotOptions>>().Value;
         _ = services.GetRequiredService<IOptions<DoorbellOptions>>().Value;
         _ = services.GetRequiredService<IOptions<BlobOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<FactoryOptions>>().Value;
     }
 }

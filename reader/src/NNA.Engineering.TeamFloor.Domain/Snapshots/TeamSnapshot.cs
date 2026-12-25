@@ -2,8 +2,8 @@ namespace NNA.Engineering.TeamFloor.Domain.Snapshots;
 
 /// <summary>
 /// The team snapshot, format 1: everything the team floor shows. Written as snake_case JSON.
-/// It owns its own rules: how it is put together, what a Jira failure does to it, and when
-/// two snapshots say the same thing.
+/// It owns its own rules: how it is put together, what a Jira failure does to it, which of its
+/// factories are online, and when two snapshots say the same thing.
 /// </summary>
 /// <param name="Format">Always <see cref="SnapshotFormat.Current"/> for a snapshot this reader wrote.</param>
 /// <param name="GeneratedAt">When the reader made it. Fresh while the reader is alive.</param>
@@ -19,6 +19,9 @@ public sealed record TeamSnapshot(
     IReadOnlyList<TeamJob> Jobs,
     SkippedCounts Skipped)
 {
+    // A stored snapshot can lack its factories, or have a null for one.
+    private static readonly Dictionary<string, FactoryStatus> NoFactories = [];
+
     /// <summary>
     /// A snapshot of these jobs: ordered by factory, then ticket key, with one entry in
     /// <see cref="Factories"/> for every factory that has a job.
@@ -59,6 +62,39 @@ public sealed record TeamSnapshot(
     }
 
     /// <summary>
+    /// This snapshot with each factory's liveness worked out afresh from when it was last heard
+    /// from: online if that was no longer than <paramref name="offlineAfter"/> ago, offline if it
+    /// was longer or the factory said it was stopping, and unknown if it never was.
+    /// </summary>
+    public TeamSnapshot WithLiveness(IReadOnlyDictionary<string, FactoryHeartbeat> heard, TimeSpan offlineAfter, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(heard);
+
+        var factories = new SortedDictionary<string, FactoryStatus>(StringComparer.Ordinal);
+        foreach (var (name, status) in Factories ?? NoFactories)
+        {
+            factories[name] = FactoryStatus.From(heard.GetValueOrDefault(name), offlineAfter, now, status?.Color);
+        }
+
+        return this with { Factories = factories };
+    }
+
+    /// <summary>
+    /// When each factory was last heard from, as this snapshot recorded it. A reader that has just
+    /// started picks up from here: the stored snapshot is the only record that outlives the process.
+    /// </summary>
+    public IEnumerable<KeyValuePair<string, FactoryHeartbeat>> Heartbeats()
+    {
+        foreach (var (name, status) in Factories ?? NoFactories)
+        {
+            if (status?.LastSeen is { } at && at != default)
+            {
+                yield return new(name, new FactoryHeartbeat(at, status.Stopped));
+            }
+        }
+    }
+
+    /// <summary>
     /// True when this snapshot was made less than <paramref name="heartbeat"/> before <paramref name="now"/>.
     /// An unchanged snapshot is written again only once it stops being young, so the floor can tell
     /// a quiet team from a dead reader by the snapshot's age.
@@ -79,10 +115,29 @@ public sealed record TeamSnapshot(
            && Content.SameList(Jobs, other.Jobs, (a, b) => a.HasSameContentAs(b));
 }
 
-/// <summary>A factory's liveness. All null until the heartbeat (#6) fills them in.</summary>
-public sealed record FactoryStatus(string? LastSeen, bool? Online, string? Color)
+/// <summary>A factory's liveness, from its heartbeat. Unknown for a factory that has never sent one.</summary>
+/// <param name="LastSeen">When the reader last heard from it, or null if it never has.</param>
+/// <param name="Online">True if that was recent, false if it wasn't or the factory stopped, null if never heard from.</param>
+/// <param name="Color">The factory's own color. Nothing sets it yet.</param>
+/// <param name="Stopped">True when the last word was a clean stop, not silence.</param>
+public sealed record FactoryStatus(DateTimeOffset? LastSeen, bool? Online, string? Color, bool Stopped = false)
 {
     public static FactoryStatus Unknown { get; } = new(null, null, null);
+
+    /// <summary>The status that <paramref name="last"/> makes at <paramref name="now"/>.</summary>
+    public static FactoryStatus From(FactoryHeartbeat? last, TimeSpan offlineAfter, DateTimeOffset now, string? color)
+        => last is null
+            ? Unknown with { Color = color }
+            : new FactoryStatus(last.At, !last.Stopped && now - last.At <= offlineAfter, color, last.Stopped);
+}
+
+/// <summary>The last word from a factory.</summary>
+/// <param name="At">When the reader received it, by the reader's clock.</param>
+/// <param name="Stopped">True when the factory said it was stopping.</param>
+public sealed record FactoryHeartbeat(DateTimeOffset At, bool Stopped)
+{
+    /// <summary>True when this one is the later word of the two.</summary>
+    public bool IsNewerThan(FactoryHeartbeat? other) => other is null || At > other.At;
 }
 
 /// <summary>Why the snapshot's jobs may be stale.</summary>

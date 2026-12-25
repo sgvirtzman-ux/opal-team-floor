@@ -4,18 +4,20 @@ using NNA.Engineering.TeamFloor.Application.Common.Exceptions;
 using NNA.Engineering.TeamFloor.Application.Common.Interfaces;
 using NNA.Engineering.TeamFloor.Application.Common.Models;
 using NNA.Engineering.TeamFloor.Application.Common.Options;
+using NNA.Engineering.TeamFloor.Application.Factories;
 using NNA.Engineering.TeamFloor.Domain.Snapshots;
 
 namespace NNA.Engineering.TeamFloor.Application.Snapshots.RebuildSnapshot;
 
 /// <summary>
-/// One rebuild: read the stored snapshot, search Jira, build, write. The slice's only side effects.
+/// One rebuild: read the stored snapshot, search Jira, build, mark who is online, write. The slice's only side effects.
 /// </summary>
 /// <remarks>
 /// The rules, ported from <c>reader/teamfloor/run.py</c>:
 /// <list type="number">
 /// <item>Anything stored that isn't a format-1 snapshot counts as nothing stored.</item>
 /// <item>Jira fails: the stored jobs stand, with <c>reader_error</c> saying what and since when, and a fresh <c>generated_at</c>.</item>
+/// <item>Either way, each factory is online, offline or stopped by its last heartbeat (#6), so a factory that dies during a Jira outage still shows as gone.</item>
 /// <item>Unchanged, and the stored snapshot is younger than the heartbeat: nothing is written.</item>
 /// <item>Otherwise the write is conditional on the stored ETag; a <c>412</c> means a newer snapshot stands.</item>
 /// <item>The store fails: logged, and the next tick tries again.</item>
@@ -26,6 +28,7 @@ public sealed partial class RebuildSnapshotHandler(
     ISnapshotStore store,
     SnapshotBuilder builder,
     RebuildTracker tracker,
+    FactoryRegistry factories,
     IOptions<SnapshotOptions> options,
     TimeProvider time,
     ILogger<RebuildSnapshotHandler> logger)
@@ -55,6 +58,12 @@ public sealed partial class RebuildSnapshotHandler(
         }
 
         var previous = stored is null ? null : SnapshotJson.Decode(stored.Data.Span);
+        if (previous is not null)
+        {
+            // What an earlier run (or another instance) heard: all a reader that has just started knows.
+            factories.Remember(previous.Heartbeats());
+        }
+
         var now = time.GetUtcNow();
         tracker.ReadStarting(now);
 
@@ -72,6 +81,9 @@ public sealed partial class RebuildSnapshotHandler(
             fresh = (previous ?? TeamSnapshot.Empty(now)).WithReaderError(e.Kind, now);
             outcome = RebuildOutcome.JiraFailed;
         }
+
+        // Last, so that a heartbeat that came in during the Jira read counts.
+        fresh = fresh.WithLiveness(factories.All(), TimeSpan.FromSeconds(options.Value.OfflineAfterSeconds), now);
 
         // An unchanged snapshot is written again only once the stored one is older than the heartbeat.
         var heartbeat = TimeSpan.FromSeconds(options.Value.HeartbeatSeconds);
